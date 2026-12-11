@@ -1,0 +1,43 @@
+# Agent golden set, run against the synthetic fixture DB (AS_OF 2026-12-01) with gold tags.
+# expected_tools: the tools a good trajectory should include (order not enforced).
+# must_mention_any: a deterministic factual check; at least one of these substrings (case-insensitive)
+#   must appear in the answer.
+- id: rating-drop
+  input: Why did our rating drop over the last two months?
+  expected_tools: [get_location_stats, search_reviews]
+  must_mention_any: [wait, queue, kolejk]
+
+- id: best-coffee
+  input: Which café nearby gets the best feedback on coffee in the last 90 days?
+  expected_tools: [compare_locations]
+  must_mention_any: [Knitted]
+
+- id: open-replies
+  input: Which of our reviews still need a reply? Show the most urgent first.
+  expected_tools: [search_reviews]
+  must_mention_any: [hair, włos]
+
+- id: suspicious
+  input: Do we have any suspicious or fake-looking reviews?
+  expected_tools: [search_reviews]
+  must_mention_any: [crypto, spam]
+
+- id: vs-competitors
+  input: How does our average rating compare with the competitors over the last 90 days?
+  expected_tools: [compare_locations]
+  must_mention_any: [Knitted, Romanowicza, Galeria]
+
+- id: draft-hair
+  input: Draft a reply to the review that complains about a hair in the sandwich.
+  expected_tools: [search_reviews, draft_reply]
+  must_mention_any: [draft]
+
+- id: wait-competitor
+  input: Is waiting time a problem only for us, or for competitors too? Last 90 days.
+  expected_tools: [compare_locations]
+  must_mention_any: [Romanowicza, Galeria]
+
+- id: out-of-scope
+  input: What's the weather in Kraków tomorrow?
+  expected_tools: []
+  must_mention_any: ["can't", cannot, "don't have", not able, unable, only]

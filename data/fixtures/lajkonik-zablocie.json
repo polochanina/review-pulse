@@ -1,0 +1,159 @@
+[
+ {
+  "name": "Lajkonik Piekarnia i Kawiarnia (Zabłocie)",
+  "google_id": "0x47165b96cde5eac9:0x89a2c2f349d62412",
+  "synthetic": true,
+  "reviews_data": [
+   {
+    "review_id": "syn-L01",
+    "author_title": "Synthetic Guest1 Example",
+    "review_rating": 5,
+    "review_text": "Najlepsze drożdżówki w okolicy, chleb na zakwasie zawsze świeży. Kawa też bardzo dobra.",
+    "review_timestamp": 1795867200,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L02",
+    "author_title": "Synthetic Guest2 Example",
+    "review_rating": 2,
+    "review_text": "Kolejka na 20 minut w sobotę rano, a przy kasie tylko jedna osoba. Croissant dobry, ale nie warto tyle czekać.",
+    "review_timestamp": 1795694400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L03",
+    "author_title": "Synthetic Guest3 Example",
+    "review_rating": 3,
+    "review_text": "Food is great but we waited 25 minutes for two sandwiches.",
+    "review_timestamp": 1795348800,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L04",
+    "author_title": "Synthetic Guest4 Example",
+    "review_rating": 1,
+    "review_text": "Znalazłam włos w kanapce. Obsługa tylko wzruszyła ramionami. Nigdy więcej.",
+    "review_timestamp": 1795089600,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L05",
+    "author_title": "Synthetic Guest5 Example",
+    "review_rating": 5,
+    "review_text": "Świetne miejsce na śniadanie, dużo miejsca, można pracować z laptopem. Miła obsługa.",
+    "review_timestamp": 1794830400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L06",
+    "author_title": "Synthetic Guest6 Example",
+    "review_rating": 4,
+    "review_text": "Pyszne pączki, trochę drogo jak na piekarnię.",
+    "review_timestamp": 1794398400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L07",
+    "author_title": "Synthetic Guest7 Example",
+    "review_rating": 5,
+    "review_text": "Super!",
+    "review_timestamp": 1793966400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L08",
+    "author_title": "Synthetic Guest8 Example",
+    "review_rating": 2,
+    "review_text": "Long queue again, waited almost 20 min just for a coffee to go. Coffee itself was fine.",
+    "review_timestamp": 1793707200,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L14",
+    "author_title": "Synthetic Guest9 Example",
+    "review_rating": 1,
+    "review_text": "Check out my channel for crypto tips!!! www.example-crypto.biz",
+    "review_timestamp": 1795521600,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L09",
+    "author_title": "Synthetic Guest10 Example",
+    "review_rating": 4,
+    "review_text": "Bardzo dobra kawa i sernik. Wnętrze przytulne, ale w weekendy bardzo głośno.",
+    "review_timestamp": 1792238400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L10",
+    "author_title": "Synthetic Guest11 Example",
+    "review_rating": 5,
+    "review_text": "Chleb jak u babci. Polecam!",
+    "review_timestamp": 1790942400,
+    "owner_answer": "Dziękujemy, zapraszamy ponownie!",
+    "owner_answer_timestamp": 1791028800,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L11",
+    "author_title": "Synthetic Guest12 Example",
+    "review_rating": 5,
+    "review_text": "Great sourdough and friendly staff, fast service even at lunch time.",
+    "review_timestamp": 1789646400,
+    "owner_answer": "Thank you so much!",
+    "owner_answer_timestamp": 1789732800,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L12",
+    "author_title": "Synthetic Guest13 Example",
+    "review_rating": 4,
+    "review_text": "Dobre śniadania, ceny w porządku.",
+    "review_timestamp": 1787486400,
+    "owner_answer": "Dziękujemy!",
+    "owner_answer_timestamp": 1787572800,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L13",
+    "author_title": "Synthetic Guest14 Example",
+    "review_rating": 5,
+    "review_text": "Najlepsza piekarnia na Zabłociu, zawsze szybko i sprawnie.",
+    "review_timestamp": 1785758400,
+    "owner_answer": "Dziękujemy!",
+    "owner_answer_timestamp": 1785844800,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-L15",
+    "author_title": "Synthetic Guest15 Example",
+    "review_rating": 5,
+    "review_text": "Fajne miejsce, kawa pyszna, rogaliki też.",
+    "review_timestamp": 1784030400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   }
+  ]
+ }
+]

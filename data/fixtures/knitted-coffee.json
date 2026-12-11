@@ -1,0 +1,69 @@
+[
+ {
+  "name": "Knitted Coffee",
+  "google_id": "0x47165b011b754b73:0x2c7cd1a52c652b2c",
+  "synthetic": true,
+  "reviews_data": [
+   {
+    "review_id": "syn-N01",
+    "author_title": "Synthetic Guest1 Example",
+    "review_rating": 5,
+    "review_text": "Najlepsza kawa na Zabłociu, piękne wnętrze z dzianinowymi dekoracjami.",
+    "review_timestamp": 1795953600,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-N02",
+    "author_title": "Synthetic Guest2 Example",
+    "review_rating": 5,
+    "review_text": "Amazing V60 and very friendly barista, quick too.",
+    "review_timestamp": 1795176000,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-N03",
+    "author_title": "Synthetic Guest3 Example",
+    "review_rating": 3,
+    "review_text": "Malutko miejsca, ciężko znaleźć stolik. Kawa dobra.",
+    "review_timestamp": 1794225600,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-N06",
+    "author_title": "Synthetic Guest4 Example",
+    "review_rating": 1,
+    "review_text": "Brudny stolik i toaleta, nikt nie sprzątał przez godzinę.",
+    "review_timestamp": 1794571200,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-N04",
+    "author_title": "Synthetic Guest5 Example",
+    "review_rating": 4,
+    "review_text": "Good coffee, but the croissants were a bit dry.",
+    "review_timestamp": 1792670400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-N05",
+    "author_title": "Synthetic Guest6 Example",
+    "review_rating": 5,
+    "review_text": "Polecam!",
+    "review_timestamp": 1790078400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   }
+  ]
+ }
+]

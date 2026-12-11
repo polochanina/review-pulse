@@ -1,0 +1,46 @@
+# Hardcoded comparison set for the demo (limited scope): separate, competing cafés.
+# `chain` is set for those that are one branch of a larger chain with the same name.
+# google_id is the Google Maps "feature id" (0x...:0x...) taken from the place URL; Outscraper accepts it as a query.
+brand:
+  name: Lajkonik
+  city: Kraków
+  voice: >
+    Warm, neighbourly and concise. A local Kraków bakery-café that bakes its own bread and pastries.
+    Thank guests by name if given, refer to the specific thing they mentioned, never sound corporate.
+    Reply in the language of the review (Polish or English). Sign off as "Zespół Lajkonik" in Polish
+    or "The Lajkonik team" in English.
+  contact_email: kontakt@example.com   # placeholder: replies point unhappy guests here
+  allowed_offers: []                   # the model must not promise discounts/refunds unless listed here
+
+locations:
+  - key: lajkonik-zablocie
+    name: Lajkonik Piekarnia i Kawiarnia (Zabłocie)
+    google_id: "0x47165b96cde5eac9:0x89a2c2f349d62412"
+    is_target: true
+    chain:
+      name: Lajkonik
+      query: "Lajkonik Piekarnia i Kawiarnia, Kraków, Poland"
+      match: "lajkonik"
+
+  - key: kawa-romanowicza
+    name: kawa | Romanowicza
+    google_id: "0x47165b9d337d1a05:0xc8a8bcbcb0192e38"
+    is_target: false
+
+  - key: galeria-tortow
+    name: Galeria Tortów Artystycznych
+    google_id: "0x47165b24a2034eb5:0x5743b2c5e22177d4"
+    is_target: false
+    chain:
+      name: Galeria Tortów Artystycznych
+      query: "Galeria Tortów Artystycznych, Kraków, Poland"
+      match: "galeria tortów artystycznych"
+
+  - key: knitted-coffee
+    name: Knitted Coffee
+    google_id: "0x47165b011b754b73:0x2c7cd1a52c652b2c"
+    is_target: false
+    chain:
+      name: Knitted Coffee
+      query: "Knitted Coffee, Kraków, Poland"
+      match: "knitted"

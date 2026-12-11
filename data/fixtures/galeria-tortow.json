@@ -1,0 +1,59 @@
+[
+ {
+  "name": "Galeria Tortów Artystycznych",
+  "google_id": "0x47165b24a2034eb5:0x5743b2c5e22177d4",
+  "synthetic": true,
+  "reviews_data": [
+   {
+    "review_id": "syn-G01",
+    "author_title": "Synthetic Guest1 Example",
+    "review_rating": 5,
+    "review_text": "Tort na urodziny córki wyglądał obłędnie i smakował jeszcze lepiej.",
+    "review_timestamp": 1795608000,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-G02",
+    "author_title": "Synthetic Guest2 Example",
+    "review_rating": 4,
+    "review_text": "Piękne ciastka, ale ceny wysokie.",
+    "review_timestamp": 1794916800,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-G03",
+    "author_title": "Synthetic Guest3 Example",
+    "review_rating": 2,
+    "review_text": "Zamówiony tort był gotowy z godzinnym opóźnieniem, nikt nie przeprosił.",
+    "review_timestamp": 1793102400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-G04",
+    "author_title": "Synthetic Guest4 Example",
+    "review_rating": 5,
+    "review_text": "Beautiful cakes, lovely staff and a cozy little place to sit.",
+    "review_timestamp": 1790510400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-G05",
+    "author_title": "Synthetic Guest5 Example",
+    "review_rating": 3,
+    "review_text": "Kawa słaba, ale desery super.",
+    "review_timestamp": 1787918400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   }
+  ]
+ }
+]

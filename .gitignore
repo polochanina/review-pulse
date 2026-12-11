@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.db
+data/raw/*
+!data/raw/.gitkeep
+evals/results/*
+!evals/results/.gitkeep
+.pytest_cache/
+.ruff_cache/
+.deepeval/
+*.egg-info/
+.claude/settings.local.json

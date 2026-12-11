@@ -1,0 +1,69 @@
+[
+ {
+  "name": "kawa | Romanowicza",
+  "google_id": "0x47165b9d337d1a05:0xc8a8bcbcb0192e38",
+  "synthetic": true,
+  "reviews_data": [
+   {
+    "review_id": "syn-K01",
+    "author_title": "Synthetic Guest1 Example",
+    "review_rating": 5,
+    "review_text": "Bardzo dobra kawa specialty, barista zna się na rzeczy.",
+    "review_timestamp": 1795780800,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-K02",
+    "author_title": "Synthetic Guest2 Example",
+    "review_rating": 3,
+    "review_text": "Kawa świetna, ale czekałem 15 minut na flat white, a w lokalu były dwie osoby.",
+    "review_timestamp": 1795262400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-K03",
+    "author_title": "Synthetic Guest3 Example",
+    "review_rating": 4,
+    "review_text": "Nice minimalist interior, good espresso, a bit pricey.",
+    "review_timestamp": 1793534400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-K04",
+    "author_title": "Synthetic Guest4 Example",
+    "review_rating": 2,
+    "review_text": "Barista was rude when I asked for oat milk.",
+    "review_timestamp": 1791806400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-K05",
+    "author_title": "Synthetic Guest5 Example",
+    "review_rating": 5,
+    "review_text": "Świetne ciasto marchewkowe i cold brew.",
+    "review_timestamp": 1789214400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   },
+   {
+    "review_id": "syn-K06",
+    "author_title": "Synthetic Guest6 Example",
+    "review_rating": 5,
+    "review_text": "Top!",
+    "review_timestamp": 1786622400,
+    "owner_answer": null,
+    "owner_answer_timestamp": null,
+    "synthetic": true
+   }
+  ]
+ }
+]

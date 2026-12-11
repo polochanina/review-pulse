@@ -1,0 +1,29 @@
+{
+ "as_of": "2026-12-01",
+ "locations": {
+  "lajkonik-zablocie": {
+   "chain_name": "Lajkonik",
+   "chain_rating": 4.4,
+   "chain_reviews": 9000,
+   "branches": 15,
+   "location_rating": 4.6,
+   "location_reviews": 15
+  },
+  "galeria-tortow": {
+   "chain_name": "Galeria Tortów Artystycznych",
+   "chain_rating": 4.5,
+   "chain_reviews": 1500,
+   "branches": 3,
+   "location_rating": 4.4,
+   "location_reviews": 400
+  },
+  "knitted-coffee": {
+   "chain_name": "Knitted Coffee",
+   "chain_rating": 4.7,
+   "chain_reviews": 2000,
+   "branches": 4,
+   "location_rating": 4.7,
+   "location_reviews": 1100
+  }
+ }
+}
