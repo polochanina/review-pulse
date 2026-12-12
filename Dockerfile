@@ -21,6 +21,7 @@ COPY config ./config
 COPY data/fixtures ./data/fixtures
 COPY data/raw/chain_ratings.json ./data/raw/chain_ratings.json
 COPY deploy/reviews.db ./local/reviews.db
+COPY docs/app_diagram.png ./docs/app_diagram.png
 
 RUN useradd --create-home app && chown -R app /app/local
 USER app

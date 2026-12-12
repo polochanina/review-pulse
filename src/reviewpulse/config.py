@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(ROOT / 'local' / 'demo.db').as_posix()}"
 
     # --- LLM
-    fast_model: str = "claude-haiku-5-5"  # tagging, reply drafts
-    smart_model: str = "claude-sonnet-5-5"  # agent, reports
+    fast_model: str = "claude-haiku-5-5"  # tagging
+    smart_model: str = "claude-sonnet-5-5"  # agent, reports, reply drafts
 
     # --- data sources
     outscraper_api_key: str | None = None
@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     data_dir: Path = ROOT / "data"  # data/raw (real, git-ignored) and data/fixtures (synthetic)
 
     # --- API URL (used by the UI; main.py serves the API on its port)
-    api_url: str = "http://localhost:8000"
+    # Not "localhost": Windows tries ::1 first and waits about 2 s on every call, as the API is IPv4 only.
+    api_url: str = "http://127.0.0.1:8000"
 
     # Freeze "now" for reproducible evals/tests (ISO date). Empty = real clock.
     as_of: str | None = None

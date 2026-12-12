@@ -17,3 +17,6 @@ deploy/
 infra/.terraform/
 infra/*.tfstate*
 infra/*.tfvars
+
+# Personal interview prep notes
+prep/

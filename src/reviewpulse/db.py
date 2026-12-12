@@ -146,11 +146,34 @@ class DisputeCase(Base):
     reported_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class GeneratedReview(Base):
+    """A made-up review for the dispute demo. Kept out of `reviews` so nothing else in the app can read it."""
+
+    __tablename__ = "generated_reviews"
+    id: Mapped[str] = mapped_column(String(200), primary_key=True)  # gen-<café>-<slug>
+    location_id: Mapped[int] = mapped_column(ForeignKey("locations.id"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text)
+    published_at: Mapped[datetime] = mapped_column(DateTime)
+    is_generated: Mapped[bool] = mapped_column(Boolean)
+    is_fake: Mapped[bool] = mapped_column(Boolean)
+    fake_reason: Mapped[str] = mapped_column(Text)
+
+
+class GeneratedReviewCase(Base):
+    """What the owner clicked on a generated review. Recorded only: nothing is sent anywhere."""
+
+    __tablename__ = "generated_review_cases"
+    review_id: Mapped[str] = mapped_column(ForeignKey("generated_reviews.id"), primary_key=True)
+    status: Mapped[str] = mapped_column(String(20))  # reported|dismissed
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
 class SocialPost(Base):
     __tablename__ = "social_posts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     location_id: Mapped[int] = mapped_column(ForeignKey("locations.id"), index=True)
-    platform: Mapped[str] = mapped_column(String(20))  # google|facebook
+    platform: Mapped[str] = mapped_column(String(20), default="any")  # unused, kept for existing DBs
     text: Mapped[str] = mapped_column(Text)
     claims: Mapped[list] = mapped_column(JSON, default=list)
     check_passed: Mapped[bool] = mapped_column(Boolean)

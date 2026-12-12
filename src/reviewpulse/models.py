@@ -194,7 +194,6 @@ class DisputeStatusRequest(BaseModel):
 
 class PostRequest(BaseModel):
     location_key: str
-    platform: Literal["google", "facebook"] = "google"
 
 
 class ApprovePostRequest(BaseModel):

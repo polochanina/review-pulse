@@ -28,13 +28,22 @@ def model_id(role: Role, override: str | None = None) -> str:
     return override or (s.fast_model if role == "fast" else s.smart_model)
 
 
-def chat_model(role: Role = "smart", model: str | None = None, max_tokens: int = 4096) -> BaseChatModel:
+def check_key(key: str) -> None:
+    """Raise anthropic.AuthenticationError if the key is rejected. Listing models is free."""
+    import anthropic
+
+    anthropic.Anthropic(api_key=key).models.list(limit=1)
+
+
+def chat_model(
+    role: Role = "smart", model: str | None = None, max_tokens: int = 4096, thinking: dict | None = None
+) -> BaseChatModel:
     name = model_id(role, model)
     from langchain_anthropic import ChatAnthropic
 
     key = user_api_key.get()
     extra = {"api_key": key} if key else {}
-    return ChatAnthropic(model=name, max_tokens=max_tokens, max_retries=3, **extra)
+    return ChatAnthropic(model=name, max_tokens=max_tokens, max_retries=3, thinking=thinking, **extra)
 
 
 def structured(schema, role: Role = "fast", model: str | None = None):

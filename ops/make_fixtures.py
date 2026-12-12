@@ -369,6 +369,15 @@ NAMES = {
 }
 
 
+# made-up all-time Google (rating, number of ratings) per café
+GOOGLE_RATINGS = {
+    "lajkonik-zablocie": (4.6, 15),
+    "kawa-romanowicza": (4.6, 650),
+    "galeria-tortow": (4.4, 400),
+    "knitted-coffee": (4.7, 1100),
+}
+
+
 def main() -> None:
     fixtures = ROOT / "data" / "fixtures"
     fixtures.mkdir(parents=True, exist_ok=True)
@@ -405,7 +414,9 @@ def main() -> None:
                 }
             )
         name, gid = NAMES[key]
-        payload = [{"name": name, "google_id": gid, "synthetic": True, "reviews_data": reviews_data}]
+        rating, total = GOOGLE_RATINGS[key]
+        place = {"name": name, "google_id": gid, "rating": rating, "reviews": total, "synthetic": True}
+        payload = [{**place, "reviews_data": reviews_data}]
         (fixtures / f"{key}.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
     gold = ROOT / "evals" / "data" / "tagging_golden_synthetic.jsonl"
     gold.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in gold_rows) + "\n", encoding="utf-8")

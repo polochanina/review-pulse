@@ -1,7 +1,9 @@
 import pytest
 
 from reviewpulse import analytics
+from reviewpulse.config import get_settings
 from reviewpulse.db import session_scope
+from reviewpulse.services.agent.report import _gather
 
 
 def test_list_locations(seeded_db):
@@ -49,7 +51,7 @@ def test_compare_locations_aspect(seeded_db):
     with session_scope() as s:
         rows = analytics.compare_locations(s, days=90, aspect="coffee")
     knitted = next(r for r in rows if r["location_key"] == "knitted-coffee")
-    assert knitted["coffee"]["positive"] == 4
+    assert knitted["coffee"]["mentions"] == 4 and knitted["coffee"]["negative_share_pct"] is not None
 
 
 def test_bad_inputs_raise_tool_errors(seeded_db):
@@ -87,3 +89,33 @@ def test_brief_flags_wait_time_and_urgent_reply(seeded_db):
     kinds = [a["kind"] for a in b["attention"]]
     assert kinds[:2] == ["suspicious", "urgent"] and "aspect:wait_time" in kinds
     assert b["open_suspects"] == 1
+
+
+def test_small_samples_count_in_every_figure(seeded_db):
+    with session_scope() as s:
+        rows = analytics.compare_locations(s, days=30)
+        stats = analytics.location_stats(s, "lajkonik-zablocie", days=30)
+        brief = analytics.location_brief(s, "lajkonik-zablocie", days=30)
+    for r in rows:
+        assert (r["avg_rating"] is None) == (r["review_count"] == 0)
+    assert all(v["negative_share_pct"] is not None for v in stats["aspects"].values())
+    assert stats["avg_rating_change"] is not None  # one review in the previous period is enough
+    assert brief["competitors"]["of"] == sum(r["review_count"] > 0 for r in rows)
+
+
+def test_compare_includes_all_time_google_rating(seeded_db, monkeypatch, tmp_path):
+    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
+    (tmp_path / "raw").mkdir()
+    (tmp_path / "raw" / "kawa-romanowicza.json").write_text('[{"rating": 4.2, "reviews": 90}]', encoding="utf-8")
+    with session_scope() as s:
+        rows = {r["location_key"]: r["google_rating"] for r in analytics.compare_locations(s, days=30)}
+    assert rows["kawa-romanowicza"] == {"rating": 4.2, "reviews": 90}
+    assert rows["knitted-coffee"] is None
+
+
+def test_report_data_compares_every_competitor_with_reviews(seeded_db):
+    with session_scope() as s:
+        data = _gather(s, "lajkonik-zablocie", 30)
+        rows = analytics.compare_locations(s, days=30)
+    expected = {r["location_key"] for r in rows if r["review_count"] and not r["is_target"]}
+    assert {c["location_key"] for c in data["competitors"]} == expected

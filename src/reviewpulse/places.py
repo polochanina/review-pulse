@@ -14,7 +14,6 @@ from reviewpulse.config import get_settings
 class Brand(BaseModel):
     name: str
     city: str
-    voice: str
     contact_email: str
     allowed_offers: list[str] = []
 

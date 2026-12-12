@@ -8,5 +8,6 @@
 !data/fixtures/**
 !data/raw/chain_ratings.json
 !deploy/reviews.db
+!docs/app_diagram.png
 **/__pycache__
 **/*.pyc

@@ -37,7 +37,7 @@ class OutscraperSource:
     def __init__(self, api_key: str | None = None, timeout: float = 120.0):
         self.api_key = api_key or get_settings().outscraper_api_key
         if not self.api_key:
-            raise RuntimeError("OUTSCRAPER_API_KEY is not set; use source='file' or add the key to .env")
+            raise RuntimeError("OUTSCRAPER_API_KEY is not set; add the key to .env")
         self.timeout = timeout
 
     def fetch_raw(self, place: PlaceConfig, limit: int) -> list[dict[str, Any]]:

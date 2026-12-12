@@ -1,5 +1,4 @@
-"""Data page: the numbers behind generated reports, and a filterable, editable table of every review.
-Both export CSV."""
+"""Data page: a filterable, editable table of every review, with CSV export."""
 
 from __future__ import annotations
 
@@ -24,23 +23,6 @@ EDITABLE = {
     "Suspicious": "suspicious",
 }
 
-HISTORY_COLUMNS = {
-    "created": "Created",
-    "cafe": "Café",
-    "period_start": "From",
-    "period_end": "To",
-    "reviews": "Reviews",
-    "avg_rating": "Avg rating",
-    "rating_change": "Rating change",
-    "positive_pct": "Positive %",
-    "negative_pct": "Negative %",
-    "reply_rate_pct": "Reply rate %",
-    "open_replies": "Open replies",
-    "high_urgency": "High urgency",
-    "suspicious": "Suspicious",
-    "numbers_checked": "Numbers verified",
-}
-
 
 def to_csv(df: pd.DataFrame) -> bytes:
     """CSV that Excel reads correctly (BOM for Polish letters). Review text is untrusted, so cells that a
@@ -50,72 +32,8 @@ def to_csv(df: pd.DataFrame) -> bytes:
 
 
 def data_page():
-    header("Data", "Report metrics and all reviews as tables you can filter and export.")
-    reports_tab, reviews_tab = st.tabs(["Report data", "Review explorer"])
-    with reports_tab:
-        _report_data()
-    with reviews_tab:
-        _review_explorer()
-
-
-def _report_data():
-    history = api("GET", "/reports/history")
-    if not history:
-        st.info("No reports yet. Generate one on the Reports page.")
-        return
-    df = pd.DataFrame(history)[list(HISTORY_COLUMNS)].rename(columns=HISTORY_COLUMNS)
-    st.markdown("**All reports**")
-    st.dataframe(df, hide_index=True, use_container_width=True)
-    st.download_button("Download CSV", to_csv(df), "report-history.csv", "text/csv", key="csv-history")
-
-    st.markdown("**The numbers behind one report**")
-    labels = {
-        r["report_id"]: f"{r['created']} · {r['cafe']} · {r['period_start']} → {r['period_end']}" for r in history
-    }
-    report_id = st.selectbox("Report", list(labels), format_func=labels.get)
-    stats = api("GET", f"/reports/{report_id}/data")
-    target = stats.get("target", {})
-
-    left, right = st.columns([1, 2])
-    with left:
-        st.caption("Star ratings")
-        ratings = target.get("rating_distribution", {})
-        st.dataframe([{"Stars": k, "Reviews": v} for k, v in sorted(ratings.items(), reverse=True)], hide_index=True)
-    with right:
-        st.caption("Topics")
-        _table(
-            [
-                {
-                    "Topic": topic_label(a),
-                    "Mentions": v["mentions"],
-                    "Praise": v["positive"],
-                    "Complaints": v["negative"],
-                    "Complaint %": v["negative_share_pct"],
-                }
-                for a, v in target.get("aspects", {}).items()
-            ]
-        )
-    st.caption("Competitors in the same period")
-    _table(
-        [
-            {"Café": c["name"], "Reviews": c["review_count"], "Avg rating": c["avg_rating"]}
-            for c in stats.get("competitors", [])
-        ]
-    )
-    st.caption("Monthly trend")
-    _table(
-        [
-            {"Month": m["month"], "Reviews": m["review_count"], "Avg rating": m["avg_rating"]}
-            for m in stats.get("monthly_trend", [])
-        ]
-    )
-
-
-def _table(rows: list[dict]):
-    if rows:
-        st.dataframe(rows, hide_index=True, use_container_width=True)
-    else:
-        st.caption("No data.")
+    header("Review dashboard", "All reviews as a table you can filter, edit and export.")
+    _review_explorer()
 
 
 def _review_explorer():
@@ -168,7 +86,6 @@ def _review_explorer():
             "Sentiment": found["sentiment"],
             "Urgency": found["urgency"],
             "Suspicious": found["suspicious"],
-            "Sample": found["sample"],
         }
     )
     average = f" · average ★ {found['rating'].mean():.2f}" if len(found) else ""

@@ -8,31 +8,30 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from reviewpulse.config import get_settings
 from reviewpulse.services.ui.common import (
     APP_TITLE,
     BLUE,
     GREEN,
-    KEY_STATE,
     ORANGE,
     PAGES,
     api,
     api_bytes,
+    apply_key,
+    has_ai_key,
     header,
     locations,
+    period_control,
     selected,
-    server_has_key,
     stars,
     topic_label,
 )
 from reviewpulse.services.ui.views.about import about_page
+from reviewpulse.services.ui.views.competitors import competitors_section
 from reviewpulse.services.ui.views.data import data_page
-from reviewpulse.services.ui.views.disputes import disputes_page
+from reviewpulse.services.ui.views.disputes import disputes_page, waiting_counts
 from reviewpulse.services.ui.views.posts import posts_page
 from reviewpulse.services.ui.views.prompt_editor import prompt_editor
 
-PERIODS = [30, 90, 180, 365]
-SOURCES = {"file": "Saved reviews", "outscraper": "Live from Google Maps"}
 EXAMPLE_QUESTIONS = [
     "What are guests complaining about?",
     "Which cafe nearby wins on coffee?",
@@ -51,16 +50,18 @@ def overview():
     key = loc["location_key"]
     # The header describes the chosen period, so reserve its place above the period control.
     top = st.container()
-    # Clicking the active segment clears it, hence the fallback.
-    days = st.segmented_control("Period", PERIODS, default=PERIODS[0], format_func=lambda d: f"{d} days") or PERIODS[0]
+    days = period_control()
     with top:
         header("Overview", f"Showing the last {days} days, compared with nearby competitors.")
     brief = api("GET", f"/locations/{key}/brief", params={"days": days})
-    state, competitors = brief["state"], brief["competitors"]
-    if brief["open_suspects"]:
-        suspicious_banner(brief["open_suspects"])
+    state = brief["state"]
+    # Counted like the Suspicious reviews page, generated examples included (brief["open_suspects"] is real only).
+    real_suspects, generated_suspects = waiting_counts(key)
+    if real_suspects or generated_suspects:
+        suspicious_banner(real_suspects + generated_suspects, generated_suspects)
 
     # 1. Right now: the owner's immediate overview
+    competitors = brief["competitors"]
     c = st.columns(5)
     c[0].metric(
         "Avg rating",
@@ -68,20 +69,24 @@ def overview():
         state["avg_rating_change"] if state["comparison_available"] else None,
         help=f"Change vs the previous {days} days. Hidden when this location has no reviews that far back.",
     )
-    c[1].metric(
+    c[1].metric("Reviews", state["review_count"])
+    c[2].metric("Open: needs reply", state["open_needs_reply"], help=f"{state['high_urgency_open']} high urgency")
+    c[3].metric(
         "Competitor avg",
         competitors["avg_rating"] or "–",
         help="Review-weighted average of the nearby competitors, same period.",
     )
-    c[2].metric("Rank nearby", f"{competitors['rank']} of {competitors['of']}" if competitors["rank"] else "–")
-    c[3].metric("Reviews", state["review_count"])
-    c[4].metric("Open: needs reply", state["open_needs_reply"], help=f"{state['high_urgency_open']} high urgency")
+    c[4].metric("Rank nearby", f"{competitors['rank']} of {competitors['of']}" if competitors["rank"] else "–")
+    unranked = [c["name"] for c in competitors["locations"] if not c["review_count"]]
+    if not state["review_count"]:
+        st.caption("No reviews here in this period, so there is no rank.")
+    elif unranked:
+        st.caption(f"Not ranked, no reviews in this period: {', '.join(unranked)}.")
     if not state["comparison_available"]:
         st.caption(
             f"No change vs previous period: the first review here is from {state['first_review_date']} "
             f"({state['history_days']} days of history, less than two {days}-day periods)."
         )
-
     left, right = st.columns(2)
     with left:
         st.subheader("✅ Highlights")
@@ -95,11 +100,11 @@ def overview():
         for a in attention:
             st.markdown(f"- {a['text']}  \n  → *{a['action']}*")
 
-    # 2. What this café's own guests like and dislike
-    feedback_section(key, days)
+    # 2. Side by side with the cafés nearby
+    competitors_section(key, days)
 
-    # 3. Each café against the larger chain it belongs to
-    chain_section(brief["own_chain"], api("GET", "/compare", params={"days": days}), key)
+    # 3. What this café's own guests like and dislike
+    feedback_section(key, days)
 
     # 4. Trend
     st.subheader("Your monthly average rating")
@@ -131,10 +136,11 @@ def show_as_table(key: str) -> bool:
     return choice == "Table"
 
 
-def suspicious_banner(count: int):
+def suspicious_banner(count: int, generated: int):
     with st.container(border=True):
         text, action = st.columns([3, 1], vertical_alignment="center")
-        text.error(f"🚩 **{count} suspicious review(s)** may be fake or break Google's rules.")
+        note = f" Includes {generated} generated demo example(s)." if generated else ""
+        text.error(f"🚩 **{count} suspicious review(s)** may be fake or break Google's rules.{note}")
         if action.button("Review and take action", type="primary", use_container_width=True):
             st.session_state.pop("dispute_review_id", None)
             st.switch_page(PAGES["disputes"])
@@ -155,7 +161,6 @@ def feedback_section(key: str, days: int):
             topic_table(stats, topics)
         else:
             topic_chart(aspects, topics)
-        st.caption("Mixed and neutral mentions are not counted as praise or complaints.")
         topic_reviews(key, days, aspects, topics)
     else:
         st.info("No topics tagged in this period.")
@@ -175,8 +180,9 @@ def topic_chart(aspects: dict, topics: list[str]):
         for a in topics
         for kind, field, sign in (("Complaints", "negative", -1), ("Praise", "positive", 1))
     ]
-    # Same extent on both sides, so bar lengths compare across the zero line.
-    extent = max(1, max(r["mentions"] for r in rows))
+    # Each side ends at its own longest bar. One linear scale, so lengths still compare across zero.
+    worst = max(aspects[a]["negative"] for a in topics)
+    best = max(aspects[a]["positive"] for a in topics)
     chart = (
         alt.Chart(pd.DataFrame(rows))
         .mark_bar(cornerRadiusEnd=4)
@@ -185,7 +191,8 @@ def topic_chart(aspects: dict, topics: list[str]):
             x=alt.X(
                 "signed:Q",
                 title="← complaints · number of mentions · praise →",
-                scale=alt.Scale(domain=[-extent, extent]),
+                # max(1, ...) keeps the axis from collapsing when every mention is mixed or neutral.
+                scale=alt.Scale(domain=[-worst, max(1, best)]),
                 axis=alt.Axis(labelExpr="abs(datum.value)", tickMinStep=1),
             ),
             color=alt.Color(
@@ -277,44 +284,8 @@ def ratings_and_replies(stats: dict):
         st.caption(f"{stats['reviews_with_text']} review(s) with text in this period.")
 
 
-def chain_section(own: dict | None, comp: list[dict], key: str):
-    """Current Google ratings: each café next to its chain as a whole. Independent of the period control."""
-    chains = [r for r in comp if r["own_chain"]]
-    if not chains:
-        return
-    st.subheader("Compared with the whole chain")
-    if own:
-        c = st.columns(3)
-        c[0].metric("This café on Google", own["location_rating"] or "–", help=f"{own['location_reviews']} reviews")
-        c[1].metric(
-            f"{own['chain_name']} chain",
-            own["chain_rating"],
-            help=f"Review-weighted over {own['branches']} branches, {own['chain_reviews']} reviews.",
-        )
-        c[2].metric("Branches", own["branches"])
-    else:
-        st.caption("This café is independent: it has no chain to compare with.")
-    st.dataframe(
-        [
-            {
-                "Café": ("📍 " if r["location_key"] == key else "") + r["name"],
-                "Café rating": r["own_chain"]["location_rating"],
-                "Chain rating": r["own_chain"]["chain_rating"],
-                "Branches": r["own_chain"]["branches"],
-                "Chain reviews": r["own_chain"]["chain_reviews"],
-            }
-            for r in chains
-        ],
-        hide_index=True,
-        use_container_width=True,
-    )
-    first = chains[0]["own_chain"]
-    note = "Sample numbers. " if first["synthetic"] else ""
-    st.caption(f"{note}All-time Google ratings as of {first['as_of']}; the period filter does not apply.")
-
-
 def chat_page():
-    header("Ask a question", "Get answers about this location's reviews in plain language.")
+    header("Chat", "Get answers about this location's reviews in plain language.")
     if "thread_id" not in st.session_state:
         st.session_state.thread_id = str(uuid.uuid4())
         st.session_state.history = []
@@ -365,7 +336,7 @@ def chat_page():
 
 
 def reports_page():
-    header("Reports", "Written summaries of a period, with every number checked against the data.")
+    header("Generate report", "Written summaries of a period, with every number checked against the data.")
     key = selected()["location_key"]
     c2, c3 = st.columns([4, 1], vertical_alignment="bottom")
     days = c2.selectbox("Period", [7, 30, 90], index=1, format_func=lambda d: f"last {d} days")
@@ -390,7 +361,7 @@ def reports_page():
 
 
 def inbox_page():
-    header("Reply inbox", "Reviews waiting for a reply. Drafts are never posted automatically.")
+    header("Review inbox", "Reviews waiting for a reply. Drafts are never posted automatically.")
     target = selected()
     key = target["location_key"]
     prompt_editor(key, "reply", f"Reply instructions for {target['name']}")
@@ -412,7 +383,6 @@ def inbox_card(rv: dict, draft: dict | None):
     topics = ", ".join(f"{topic_label(k).lower()}: {v}" for k, v in rv["aspects"].items()) or "no topics tagged"
     with st.container(border=True):
         badges = " · :red-badge[SUSPECTED FAKE]" if rv["is_suspect"] else ""
-        badges += " · :orange-badge[SAMPLE]" if rv["is_sample"] else ""
         badges += " · :green-badge[REPORTED]" if rv["dispute_status"] == "reported" else ""
         st.markdown(f"{urgency} **{stars(rv['rating'])}** · {rv['date']} · {topics}{badges}")
         st.write(rv["text"] or "_(rating only)_")
@@ -444,62 +414,56 @@ def inbox_card(rv: dict, draft: dict | None):
                 st.rerun()
 
 
+def location_picker():
+    """Top right of every page. Drawn by the entry script, so the choice survives page switches."""
+    locs = locations()
+    names = {x["location_key"]: x["name"] for x in locs}
+    _, right = st.columns([3, 1])
+    right.selectbox(
+        "📍 Location",
+        list(names),
+        index=list(names).index(selected()["location_key"]),
+        format_func=names.get,
+        key="location_key",
+        help="Every page shows data for this location.",
+    )
+
+
 def sidebar():
     with st.sidebar:
-        locs = locations()
-        names = {x["location_key"]: x["name"] for x in locs}
-        st.selectbox(
-            "📍 Location",
-            list(names),
-            index=list(names).index(selected()["location_key"]),
-            format_func=names.get,
-            key="location_key",
-            help="Every page shows data for this location.",
-        )
-        if not server_has_key():
-            st.text_input(
+        with st.form("api_key_form", enter_to_submit=False, border=False):
+            key = st.text_input(
                 "Anthropic API key",
                 type="password",
-                key=KEY_STATE,
                 placeholder="sk-ant-…",
                 help="Chat, reports and drafts use Claude. Your key stays in this browser session "
                 "(never saved) and is sent only to the Anthropic API.",
             )
-        if get_settings().public_demo:
-            return  # shared review data is read-only online
-        with st.expander("Update data"):
-            source = st.radio(
-                "Source",
-                list(SOURCES),
-                format_func=SOURCES.get,
-                help="Live from Google Maps needs an Outscraper API key.",
-            )
-            limit = st.number_input("Reviews per location", 10, 1000, 200, step=50)
-            if st.button("Import reviews", use_container_width=True):
-                with st.spinner("Importing and tagging reviews…"):
-                    res = api("POST", "/ingest", json={"source": source, "limit": int(limit)})
-                st.cache_data.clear()
-                if res.get("tag_error"):
-                    st.warning("Reviews saved but not tagged (is ANTHROPIC_API_KEY set?)")
-                else:
-                    st.success("Reviews imported.")
-                st.json(res, expanded=False)
+            submitted = st.form_submit_button("Apply key", use_container_width=True)
+        if submitted:
+            with st.spinner("Checking the key…"):
+                error = apply_key(key.strip())
+            if error:
+                st.error(error)
+            else:
+                st.success("API key applied successfully.")
+        elif has_ai_key():
+            st.caption("✅ API key applied.")
 
 
 def about_link():
     with st.sidebar:
-        st.divider()
         st.page_link(PAGES["about"])
 
 
 PAGES.update(
     overview=st.Page(overview, title="Overview", icon="📊", default=True),
-    chat=st.Page(chat_page, title="Ask a question", icon="💬", url_path="chat"),
-    reports=st.Page(reports_page, title="Reports", icon="📄", url_path="reports"),
-    data=st.Page(data_page, title="Data", icon="🗂️", url_path="data"),
-    inbox=st.Page(inbox_page, title="Reply inbox", icon="✉️", url_path="inbox"),
+    inbox=st.Page(inbox_page, title="Review inbox", icon="✉️", url_path="inbox"),
     disputes=st.Page(disputes_page, title="Suspicious reviews", icon="🚩", url_path="suspicious"),
-    posts=st.Page(posts_page, title="Social posts", icon="📣", url_path="posts"),
+    reports=st.Page(reports_page, title="Generate report", icon="📄", url_path="reports"),
+    chat=st.Page(chat_page, title="Chat", icon="💬", url_path="chat"),
+    posts=st.Page(posts_page, title="Generate social post", icon="📣", url_path="posts"),
+    data=st.Page(data_page, title="Review dashboard", icon="🗂️", url_path="data"),
     # Hidden from the menu: about_link() puts it at the bottom of the sidebar instead.
     about=st.Page(about_page, title="About this project", icon="ℹ️", url_path="about", visibility="hidden"),
 )
@@ -508,4 +472,5 @@ sidebar()
 PAGE_CONTROLS = st.sidebar.container()  # buttons a page adds to the sidebar, kept above the About link
 about_link()
 pg = st.navigation(list(PAGES.values()))
+location_picker()
 pg.run()

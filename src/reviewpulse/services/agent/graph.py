@@ -76,6 +76,7 @@ def search_reviews(
 def compare_locations(days: int = 90, aspect: Aspect | None = None) -> str:
     """Compare ALL locations side by side for the last `days` days: review count, average rating, and either
     one aspect's mentions/positive/negative share (if `aspect` given) or negative share for every aspect.
+    Each row's `google_rating` is the café's all-time Google Maps rating, independent of `days`.
     Each row's `own_chain` has the current rating of that café's larger chain, if it has one."""
     with session_scope() as s:
         return _json(analytics.compare_locations(s, days, aspect))

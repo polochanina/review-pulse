@@ -13,27 +13,26 @@ from reviewpulse.prompt_settings import brand_name, default_instructions, get_in
 from reviewpulse.tracing import run_config
 
 
-def reply_system_prompt(location_key: str | None = None, instructions: str | None = None) -> str:
-    """System prompt for one café (default: the owner's). `instructions` replaces the default voice."""
+def reply_system_prompt(location_key: str, instructions: str | None = None) -> str:
+    """System prompt for one café. `instructions` replaces the default voice; the hard rules always stay."""
     places = load_places()
-    place = places.by_key(location_key) if location_key else places.target
+    place = places.by_key(location_key)
     b = places.brand
-    offers = b.allowed_offers if place.is_target else []
     return prompts.load("reply").format(
         brand=brand_name(place),
         city=b.city,
         voice=(instructions or default_instructions(place.key, "reply")).strip(),
         contact_email=b.contact_email,
-        allowed_offers=", ".join(offers) or "none",
+        allowed_offers=", ".join(b.allowed_offers) or "none",
     )
 
 
 def generate_reply(
     text: str | None,
     rating: int,
+    location_key: str,
     tags: dict | None = None,
     model: str | None = None,
-    location_key: str | None = None,
     instructions: str | None = None,
 ) -> str:
     """Pure generation (no DB) so evals can call it directly."""
@@ -44,10 +43,11 @@ def generate_reply(
             f"aspects={[(a['aspect'], a['sentiment']) for a in tags.get('aspects', [])]}"
         )
     parts.append(f"Review:\n<review>\n{text or '(no text, rating only)'}\n</review>")
-    llm = chat_model("fast", model, max_tokens=1024)
+    # Sonnet 5.5 rejects thinking "disabled"; "between_tools" is how thinking is turned off there.
+    llm = chat_model("smart", model, max_tokens=1024, thinking={"type": "between_tools"})
     msg = llm.invoke(
         [SystemMessage(reply_system_prompt(location_key, instructions)), HumanMessage("\n".join(parts))],
-        config=run_config("draft_reply", model=model_id("fast", model)),
+        config=run_config("draft_reply", model=model_id("smart", model)),
     )
     return text_of(msg)
 
@@ -61,9 +61,9 @@ def draft_reply(review_id: str, model: str | None = None) -> ReplyDraft:
         tags = review.tags.raw if review.tags else None
         location_key = review.location.key
         instructions, _ = get_instructions(s, location_key, "reply")
-    draft = generate_reply(text, rating, tags, model, location_key, instructions)
+    draft = generate_reply(text, rating, location_key, tags, model, instructions)
     with session_scope() as s:
-        row = ReplyDraft(review_id=review_id, draft=draft, model=model_id("fast", model))
+        row = ReplyDraft(review_id=review_id, draft=draft, model=model_id("smart", model))
         s.add(row)
         s.flush()
         return row

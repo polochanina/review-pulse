@@ -7,7 +7,9 @@ Strict grounding rules:
   Don't compute new numbers: no differences, ratios or sums you work out yourself.
   The JSON already includes avg_rating_change. If comparison_available is false, the location has no history
   for the previous period: say it is too new to compare and give no change or trend.
-- If a section has too little data (fewer than 5 reviews), say so instead of drawing conclusions.
+- A null or missing percentage, average or change means there is no data for it. Leave that point out entirely:
+  don't mention it or work it out from the counts.
+- google_rating is a café's all-time Google Maps rating. Never present it as a figure for this period.
 - Quote reviews only from the sample reviews, short and with date and rating. Translate Polish into English.
 - Don't mention reviewer names.
 
@@ -22,7 +24,10 @@ The top positive aspects, with evidence.
 ## What hurts us
 The top negative aspects, with evidence and how often they come up.
 ## Versus competitors
-How this café compares with the competitors on average rating and key aspects. Name them.
+How this café compares with the competitors in "competitors" on average rating, and on an aspect only where both
+the target and that competitor have a percentage. Name the ones you compare and no others. If "competitors" is
+empty, write one sentence: there are no reviews in this period to compare.
+Also compare target.google_rating with each competitor's google_rating, labelled as all-time.
 If target.own_chain is not null, add one sentence comparing its location_rating with its chain_rating (both
 are all-time Google ratings, not figures for this period).
 ## Action items

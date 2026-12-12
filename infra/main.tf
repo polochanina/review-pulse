@@ -122,6 +122,9 @@ resource "aws_ecs_express_gateway_service" "app" {
   scaling_target {
     min_task_count = 1
     max_task_count = 1
+    # AWS fills these in when they are left out, and the provider then reports an "inconsistent result".
+    auto_scaling_metric       = "AVERAGE_CPU"
+    auto_scaling_target_value = 60
   }
 
   wait_for_steady_state = true

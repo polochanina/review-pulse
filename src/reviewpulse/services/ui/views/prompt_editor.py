@@ -1,4 +1,4 @@
-"""The editable-instructions block used on the Reply inbox and Social posts pages."""
+"""The editable-instructions block used on the Review inbox and Generate social post pages."""
 
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ def prompt_editor(location_key: str, kind: str, title: str):
             api("DELETE", path)
             st.session_state[version_key] = st.session_state.get(version_key, 0) + 1
             st.rerun()
-        # Not a nested expander: Streamlit doesn't allow expanders inside expanders.
-        st.markdown("**🔒 System prompt**")
-        st.caption("These rules always apply and override your instructions:")
-        st.code(current["locked_rules"], language=None, wrap_lines=True)
+        with st.expander("🔒 System prompt"):
+            st.caption("These rules always apply and override your instructions:")
+            st.code(current["locked_rules"], language=None, wrap_lines=True)

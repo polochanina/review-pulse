@@ -16,9 +16,16 @@ from sqlalchemy.orm import Session, selectinload
 
 from reviewpulse.chains import load_chain_ratings
 from reviewpulse.config import get_settings
-from reviewpulse.db import DisputeCase, Location, ReplyDraft, Report, Review
+from reviewpulse.db import (
+    DisputeCase,
+    GeneratedReview,
+    GeneratedReviewCase,
+    Location,
+    ReplyDraft,
+    Review,
+)
+from reviewpulse.google_ratings import load_google_ratings
 from reviewpulse.models import Aspect
-from reviewpulse.samples import SAMPLE_PREFIX
 from reviewpulse.signals import find_signals
 
 
@@ -54,7 +61,17 @@ def _first_review_at(s: Session, loc: Location) -> datetime | None:
     return s.scalar(select(func.min(Review.published_at)).where(Review.location_id == loc.id))
 
 
+def _latest_drafts(s: Session) -> dict[str, ReplyDraft]:
+    return {d.review_id: d for d in s.scalars(select(ReplyDraft).order_by(ReplyDraft.id))}  # the latest wins
+
+
+def _approved_ids(s: Session) -> set[str]:
+    """Reviews whose reply the owner has approved. Nothing is posted to Google, so `owner_reply` stays empty."""
+    return {review_id for review_id, d in _latest_drafts(s).items() if d.status == "approved"}
+
+
 def _pct(part: int, whole: int) -> float | None:
+    """Share of `part` in `whole`, or None when there is nothing to take a share of."""
     return round(100 * part / whole, 1) if whole else None
 
 
@@ -98,15 +115,6 @@ def list_locations(s: Session) -> list[dict]:
         .group_by(Location.id)
         .order_by(Location.is_target.desc(), Location.name)
     ).all()
-    real = Review.id.not_like(f"{SAMPLE_PREFIX}%")
-    real_stats = {
-        loc_id: (n, avg)
-        for loc_id, n, avg in s.execute(
-            select(Review.location_id, func.count(Review.id), func.avg(Review.rating))
-            .where(real)
-            .group_by(Review.location_id)
-        )
-    }
     return [
         {
             "location_key": loc.key,
@@ -115,8 +123,6 @@ def list_locations(s: Session) -> list[dict]:
             "reviews_in_db": n,
             "synthetic": bool(n_syn),  # demo fixtures (ids start with "syn-"), not real reviews
             "avg_rating_all_time": round(float(avg), 2) if avg is not None else None,
-            "sample_count": n - real_stats.get(loc.id, (0, None))[0],  # injected demo fakes (see samples.py)
-            "avg_rating_without_samples": round(float(real_stats[loc.id][1]), 2) if loc.id in real_stats else None,
         }
         for loc, n, avg, n_syn in rows
     ]
@@ -136,12 +142,15 @@ def location_stats(s: Session, location_key: str, days: int = 90) -> dict:
     with_text = [r for r in cur if (r.text or "").strip()]
     sentiments = Counter(r.tags.overall_sentiment for r in tagged)
     cur_avg, prev_avg = _avg(ratings), _avg([r.rating for r in prev])
+    approved = _approved_ids(s)
+    unanswered = [r for r in tagged if not r.owner_reply and r.id not in approved]
     return {
         "location_key": loc.key,
         "name": loc.name,
         "is_target": loc.is_target,
         # current Google rating of this location vs the larger chain it belongs to (None if independent)
         "own_chain": load_chain_ratings().get(loc.key),
+        "google_rating": load_google_ratings().get(loc.key),  # all-time, unlike the period figures
         "period": {"days": days, "start": start.date().isoformat() if start else None, "end": end.date().isoformat()},
         "review_count": len(cur),
         "avg_rating": cur_avg,
@@ -152,13 +161,15 @@ def location_stats(s: Session, location_key: str, days: int = 90) -> dict:
         "previous_period": {"review_count": len(prev), "avg_rating": prev_avg, "aspects": _aspect_breakdown(prev)}
         if comparable
         else None,
-        "avg_rating_change": round(cur_avg - prev_avg, 2) if cur_avg is not None and prev_avg is not None else None,
+        "avg_rating_change": None if cur_avg is None or prev_avg is None else round(cur_avg - prev_avg, 2),
         "sentiment_share_pct": {k: _pct(v, len(tagged)) for k, v in sentiments.items()},
         "aspects": _aspect_breakdown(cur),
         "reviews_with_text": len(with_text),
-        "owner_reply_rate_pct": _pct(sum(1 for r in with_text if r.owner_reply), len(with_text)),
-        "open_needs_reply": sum(1 for r in tagged if r.tags.needs_reply and not r.owner_reply),
-        "high_urgency_open": sum(1 for r in tagged if r.tags.urgency == "high" and not r.owner_reply),
+        "owner_reply_rate_pct": round(100 * sum(bool(r.owner_reply) for r in with_text) / len(with_text), 1)
+        if with_text
+        else None,
+        "open_needs_reply": sum(1 for r in unanswered if r.tags.needs_reply),
+        "high_urgency_open": sum(1 for r in unanswered if r.tags.urgency == "high"),
         "suspicious_count": sum(1 for r in tagged if r.tags.suspicious),
         "untagged_count": len(cur) - len(tagged),
     }
@@ -196,6 +207,7 @@ def search_reviews(
         q = q.where(Review.rating <= max_rating)
     if text_query:
         q = q.where(Review.text.ilike(f"%{text_query}%"))
+    approved = _approved_ids(s) if needs_reply is not None else set()
     out = []
     for r in s.scalars(q):
         aspects = {a.aspect: a.sentiment for a in r.aspects}
@@ -205,8 +217,10 @@ def search_reviews(
             actual = aspects.get(aspect) if aspect else (r.tags.overall_sentiment if r.tags else None)
             if actual != sentiment:
                 continue
-        if needs_reply is not None and (not r.tags or (r.tags.needs_reply and not r.owner_reply) != needs_reply):
-            continue
+        if needs_reply is not None:
+            is_open = bool(r.tags and r.tags.needs_reply) and not r.owner_reply and r.id not in approved
+            if not r.tags or is_open != needs_reply:
+                continue
         out.append(
             {
                 "review_id": r.id,
@@ -227,10 +241,11 @@ def search_reviews(
 
 
 def compare_locations(s: Session, days: int = 90, aspect: str | None = None) -> list[dict]:
+    """Side-by-side figures for the period, plus each café's all-time Google rating."""
     if aspect and aspect not in {a.value for a in Aspect}:
         raise ToolInputError(f"Unknown aspect '{aspect}'. Valid: {[a.value for a in Aspect]}")
     start, end = _window(days)
-    chains = load_chain_ratings()
+    chains, google = load_chain_ratings(), load_google_ratings()
     rows = []
     for loc in s.scalars(select(Location).order_by(Location.is_target.desc(), Location.name)):
         cur = _reviews(s, loc, start, end)
@@ -240,6 +255,7 @@ def compare_locations(s: Session, days: int = 90, aspect: str | None = None) -> 
             "is_target": loc.is_target,
             "review_count": len(cur),
             "avg_rating": _avg([r.rating for r in cur]),
+            "google_rating": google.get(loc.key),
             "own_chain": chains.get(loc.key),
         }
         breakdown = _aspect_breakdown(cur)
@@ -272,8 +288,6 @@ def rating_trend(s: Session, location_key: str, months: int = 6, aspect: str | N
 
 # ---------------------------------------------------------------- overview brief
 
-_MIN_MENTIONS = 2  # an aspect needs at least this many mentions before we call it a strength or a problem
-_LOW_CONFIDENCE_BELOW = 5  # fewer reviews than this in the window: say so instead of drawing conclusions
 _ACTIONS = {
     "wait_time": "Review staffing at peak hours; guests mention queues and waiting.",
     "service": "Brief the team on guest handling; service is being criticised.",
@@ -290,24 +304,24 @@ def _label(aspect: str) -> str:
 
 
 def _competitor_view(s: Session, location_key: str, mine: float | None, days: int) -> tuple[dict, dict]:
-    """Competitors' rating (review-weighted), this location's rank, and their mean negative share per aspect."""
+    """Competitors' rating (review-weighted), this location's rank, and their negative share per aspect.
+    Every café with at least one review in the period counts; `mine` is None if ours has none."""
     others = [r for r in compare_locations(s, days) if r["location_key"] != location_key]
-    rated = [r for r in others if r["review_count"]]
+    rated = [r for r in others if r["avg_rating"] is not None]
     n = sum(r["review_count"] for r in rated)
     others_avg = round(sum(r["avg_rating"] * r["review_count"] for r in rated) / n, 2) if n else None
     ratings = sorted([r["avg_rating"] for r in rated] + ([mine] if mine is not None else []), reverse=True)
-    peer_neg: dict[str, list[float]] = defaultdict(list)
-    for r in others:
-        for a, v in (r.get("aspect_negative_share_pct") or {}).items():
-            if v is not None:
-                peer_neg[a].append(v)
+    # Pool the competitors' mentions, so a café with one mention cannot weigh as much as one with fifty.
+    start, end = _window(days)
+    pooled = [r for o in others for r in _reviews(s, _loc(s, o["location_key"]), start, end)]
     competitors = {
         "avg_rating": others_avg,
-        "rank": ratings.index(mine) + 1 if mine is not None else None,
+        "rank": ratings.index(mine) + 1 if mine is not None and rated else None,
         "of": len(ratings),
         "locations": [{k: r[k] for k in ("location_key", "name", "review_count", "avg_rating")} for r in others],
     }
-    return competitors, {a: round(sum(v) / len(v), 1) for a, v in peer_neg.items()}
+    shares = {a: v["negative_share_pct"] for a, v in _aspect_breakdown(pooled).items()}
+    return competitors, {a: v for a, v in shares.items() if v is not None}
 
 
 def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
@@ -317,14 +331,13 @@ def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
     st = location_stats(s, location_key, days)
     mine, chg = st["avg_rating"], st["avg_rating_change"]
     competitors, competitor_neg = _competitor_view(s, location_key, mine, days)
-    low = st["review_count"] < _LOW_CONFIDENCE_BELOW
     highlights: list[str] = []
     attention: list[dict] = []
 
     def flag(kind: str, text: str, action: str) -> None:
         attention.append({"kind": kind, "text": text, "action": action})
 
-    if mine is not None and competitors["avg_rating"] is not None and not low:
+    if competitors["rank"] and competitors["avg_rating"] is not None:
         diff = round(mine - competitors["avg_rating"], 2)
         if diff >= 0.2:
             highlights.append(f"Rating {mine} beats nearby competitors ({competitors['avg_rating']}).")
@@ -334,7 +347,7 @@ def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
                 f"Rating {mine} is below nearby competitors ({competitors['avg_rating']}).",
                 "Look at what the best-rated competitor does differently.",
             )
-    if chg is not None and not low:
+    if chg is not None:
         if chg >= 0.3:
             highlights.append(f"Rating is up {chg} vs the previous {days} days.")
         elif chg <= -0.3:
@@ -344,19 +357,27 @@ def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
                 "Read this period's negative reviews and find the common cause.",
             )
 
+    worse_than_competitors: list[str] = []
     for a, v in st["aspects"].items():
-        if v["mentions"] < _MIN_MENTIONS:
-            continue
-        if v["positive_share_pct"] >= 70:
+        # A single mention is enough; the share decides whether it counts as a strength or a problem.
+        if v["positive"] / v["mentions"] >= 0.7:
             highlights.append(f"Guests praise {_label(a)}: {v['positive']} of {v['mentions']} mentions positive.")
-        if v["negative_share_pct"] >= 30:
-            vs = f" Competitors: {competitor_neg[a]}%." if a in competitor_neg else ""
+        if v["negative"] / v["mentions"] >= 0.3:
             flag(
                 f"aspect:{a}",
-                f"{_label(a).capitalize()}: {v['negative']} of {v['mentions']} mentions negative "
-                f"({v['negative_share_pct']}%).{vs}",
+                f"{_label(a).capitalize()}: {v['negative']} of {v['mentions']} mentions negative.",
                 _ACTIONS[a],
             )
+            share = v["negative_share_pct"]
+            if share is not None and a in competitor_neg and share > competitor_neg[a]:
+                worse_than_competitors.append(_label(a))
+
+    if worse_than_competitors:
+        flag(
+            "aspects_vs_competitors",
+            f"More complaints than nearby competitors about: {', '.join(worse_than_competitors)}.",
+            "Start with these; guests can get a better experience of them nearby.",
+        )
 
     if st["high_urgency_open"]:
         attention.insert(
@@ -364,14 +385,14 @@ def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
             {
                 "kind": "urgent",
                 "text": f"{st['high_urgency_open']} high-urgency review(s) without a reply.",
-                "action": "Reply to these first (Reply inbox).",
+                "action": "Reply to these first (Review inbox).",
             },
         )
     elif st["open_needs_reply"]:
         flag(
             "replies",
             f"{st['open_needs_reply']} review(s) waiting for a reply.",
-            "Draft and approve replies in the Reply inbox.",
+            "Draft and approve replies in the Review inbox.",
         )
     open_suspects = sum(1 for x in suspects(s, location_key) if x["is_open"])  # all-time, not just this period
     if open_suspects:
@@ -383,10 +404,10 @@ def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
                 "action": "Check them on the Suspicious reviews page.",
             },
         )
-    if low:
+    if not st["review_count"]:
         flag(
             "low_data",
-            f"Only {st['review_count']} review(s) in the last {days} days; treat trends as tentative.",
+            f"No reviews in the last {days} days.",
             "Invite happy guests to leave a review.",
         )
 
@@ -409,7 +430,6 @@ def location_brief(s: Session, location_key: str, days: int = 30) -> dict:
                     "high_urgency_open",
                 )
             },
-            "low_confidence": low,
         },
         "competitors": competitors,
         "own_chain": st["own_chain"],
@@ -450,7 +470,6 @@ def _suspect_view(r: Review, signals: list[str], case: DisputeCase | None) -> di
         "suspicious_reason": r.tags.suspicious_reason if r.tags and r.tags.suspicious else None,
         "tagged_suspicious": bool(r.tags and r.tags.suspicious),
         "signals": signals,
-        "is_sample": r.id.startswith(SAMPLE_PREFIX),
         "is_open": is_open,
         "case": None
         if case is None
@@ -490,7 +509,7 @@ def inbox(s: Session, location_key: str, limit: int = 25) -> list[dict]:
             continue
         items.append(
             {
-                **{k: v[k] for k in ("review_id", "date", "rating", "text", "summary_en", "signals", "is_sample")},
+                **{k: v[k] for k in ("review_id", "date", "rating", "text", "summary_en", "signals")},
                 "aspects": {a.aspect: a.sentiment for a in r.aspects},
                 "urgency": r.tags.urgency if r.tags else None,
                 "is_suspect": v["is_open"],
@@ -503,6 +522,33 @@ def inbox(s: Session, location_key: str, limit: int = 25) -> list[dict]:
     return items[:limit]
 
 
+def generated_reviews(s: Session, location_key: str) -> list[dict]:
+    """The made-up reviews of one café (see generated.py). Signals are computed among themselves only."""
+    loc = _loc(s, location_key)
+    q = select(GeneratedReview).where(GeneratedReview.location_id == loc.id)
+    rows = list(s.scalars(q.order_by(GeneratedReview.published_at.desc())))
+    signals = find_signals(rows)
+    ids = [r.id for r in rows]
+    cases = {
+        c.review_id: c for c in s.scalars(select(GeneratedReviewCase).where(GeneratedReviewCase.review_id.in_(ids)))
+    }
+    return [
+        {
+            "review_id": r.id,
+            "date": r.published_at.date().isoformat(),
+            "rating": r.rating,
+            "text": r.text,
+            "is_generated": r.is_generated,
+            "is_fake": r.is_fake,
+            "fake_reason": r.fake_reason,
+            "signals": signals.get(r.id, []),
+            "status": cases[r.id].status if r.id in cases else None,
+            "handled_on": cases[r.id].updated_at.date().isoformat() if r.id in cases else None,
+        }
+        for r in rows
+    ]
+
+
 # ---------------------------------------------------------------- tables (data page, social posts)
 
 
@@ -513,7 +559,7 @@ def praise_reviews(s: Session, location_key: str, limit: int = 10, days: int = 3
     for r, v in _views(s, _loc(s, location_key)):
         if r.published_at <= start or r.rating < 4 or not (r.text or "").strip():
             continue
-        if v["flagged"] or v["is_sample"] or not r.tags or r.tags.overall_sentiment != "positive":
+        if v["flagged"] or not r.tags or r.tags.overall_sentiment != "positive":
             continue
         out.append({"review_id": r.id, "date": v["date"], "rating": r.rating, "text": r.text[:500]})
         if len(out) >= limit:
@@ -534,9 +580,7 @@ def reply_state(r: Review, draft: ReplyDraft | None, needs_reply: bool) -> tuple
 
 def review_table(s: Session) -> list[dict]:
     """Every review with its labels and reply, newest first. No reviewer names."""
-    drafts: dict[str, ReplyDraft] = {}
-    for d in s.scalars(select(ReplyDraft).order_by(ReplyDraft.id)):
-        drafts[d.review_id] = d  # the latest draft wins
+    drafts = _latest_drafts(s)
     rows = []
     for loc in s.scalars(select(Location).order_by(Location.is_target.desc(), Location.name)):
         for r, v in _views(s, loc):
@@ -555,35 +599,6 @@ def review_table(s: Session) -> list[dict]:
                     "reply_status": status,
                     "reply": reply,
                     "suspicious": v["flagged"],
-                    "sample": v["is_sample"],
                 }
             )
     return sorted(rows, key=lambda x: x["date"], reverse=True)
-
-
-def report_history(s: Session) -> list[dict]:
-    """One row of headline metrics per generated report, newest first, read from the data saved with it."""
-    rows = []
-    for rep in s.scalars(select(Report).options(selectinload(Report.location)).order_by(Report.id.desc())):
-        t = (rep.stats or {}).get("target", {})
-        sentiment = t.get("sentiment_share_pct", {})
-        rows.append(
-            {
-                "report_id": rep.id,
-                "created": rep.created_at.strftime("%Y-%m-%d %H:%M"),
-                "cafe": rep.location.name,
-                "period_start": rep.period_start.date().isoformat(),
-                "period_end": rep.period_end.date().isoformat(),
-                "reviews": t.get("review_count"),
-                "avg_rating": t.get("avg_rating"),
-                "rating_change": t.get("avg_rating_change"),
-                "positive_pct": sentiment.get("positive", 0.0) if sentiment else None,
-                "negative_pct": sentiment.get("negative", 0.0) if sentiment else None,
-                "reply_rate_pct": t.get("owner_reply_rate_pct"),
-                "open_replies": t.get("open_needs_reply"),
-                "high_urgency": t.get("high_urgency_open"),
-                "suspicious": t.get("suspicious_count"),
-                "numbers_checked": rep.check_passed,
-            }
-        )
-    return rows

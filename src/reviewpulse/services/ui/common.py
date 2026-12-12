@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 
 import httpx
@@ -12,32 +11,51 @@ from reviewpulse.config import get_settings
 
 APP_TITLE = "Review monitoring"
 BLUE, ORANGE, GREEN = "#257de0", "#f47230", "#00b894"
+PERIODS = [30, 90, 180, 365]
 
 # st.Page objects by name, filled by app.py on every run; st.switch_page needs the object itself.
 PAGES: dict = {}
 
 
-KEY_STATE = "anthropic_key"  # the visitor's own key; lives only in their Streamlit session
+KEY_STATE = "anthropic_key"  # the applied key; lives only in the visitor's Streamlit session
 # API calls that run an LLM: POST /chat, /reports, /posts, /reviews/<id>/draft, /reviews/<id>/dispute, ...
-_AI_CALL = re.compile(r"^/(chat|reports|posts|ingest|retag)$|^/reviews/[^/]+/(draft|dispute)$")
-
-
-def server_has_key() -> bool:
-    """ANTHROPIC_API_KEY is set on the server (local runs read it from .env)."""
-    get_settings()  # loads .env into the environment
-    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+_AI_CALL = re.compile(r"^/(chat|reports|posts|retag)$|^/reviews/[^/]+/(draft|dispute)$")
 
 
 def has_ai_key() -> bool:
-    """A key is available: the server's, or the one the visitor typed."""
-    return bool(st.session_state.get(KEY_STATE)) or server_has_key()
+    """The visitor typed a key. The UI never falls back to a server key (e.g. from .env)."""
+    return bool(st.session_state.get(KEY_STATE))
+
+
+def apply_key(key: str) -> str | None:
+    """Keep the key for this session if Anthropic accepts it. Returns an error message otherwise."""
+    st.session_state.pop(KEY_STATE, None)
+    if not key:
+        return "Enter a key first."
+    try:
+        r = httpx.get(f"{get_settings().api_url}/key/check", headers={"X-Anthropic-Key": key}, timeout=30)
+    except (httpx.HTTPError, UnicodeEncodeError):
+        return "Could not check the key. Please try again."
+    if r.status_code == 401:
+        return "Anthropic rejected this key. Check that you copied all of it."
+    if r.status_code != 200:
+        return "Could not check the key. Please try again."
+    st.session_state[KEY_STATE] = key
+    return None
+
+
+@st.cache_resource
+def _client() -> httpx.Client:
+    """One client for the whole process: building one per call costs about 0.2 s.
+    It is shared by all visitors, so their keys go on each request, never on the client."""
+    return httpx.Client(timeout=300)
 
 
 def _request(method: str, path: str, **kw) -> httpx.Response:
     key = st.session_state.get(KEY_STATE)
     if key:
         kw["headers"] = {**kw.get("headers", {}), "X-Anthropic-Key": key}
-    return httpx.request(method, f"{get_settings().api_url}{path}", timeout=300, **kw)
+    return _client().request(method, f"{get_settings().api_url}{path}", **kw)
 
 
 def api(method: str, path: str, **kw):
@@ -67,11 +85,11 @@ def locations() -> list[dict]:
     return api("GET", "/locations")
 
 
-DEFAULT_LOCATION_KEY = "knitted-coffee"  # preselected in the sidebar; is_target (brand) is unchanged
+DEFAULT_LOCATION_KEY = "knitted-coffee"  # preselected in the location selector; is_target (brand) is unchanged
 
 
 def selected() -> dict:
-    """The location the owner is working on (sidebar selector; every page follows it)."""
+    """The location the owner is working on (top right selector; every page follows it)."""
     locs = locations()
     key = st.session_state.get("location_key")
     return (
@@ -92,12 +110,14 @@ def header(section: str, details: str):
     st.caption(f"{' · '.join(facts)}  \n{details}")
     if loc["synthetic"]:
         st.caption("Sample data: these reviews are made-up examples, not real guest feedback.")
-    if loc["sample_count"]:
-        st.caption(
-            f"🧪 Includes {loc['sample_count']} made-up sample reviews. "
-            f"Rating without them: ★ {loc['avg_rating_without_samples']}. "
-            "Remove them with `python ops/sample_fakes.py --remove`."
-        )
+
+
+def period_control() -> int:
+    """Period switch in days. The choice is kept when moving between pages."""
+    # Re-assigning stops Streamlit from dropping the widget's value on a page without it.
+    st.session_state["period"] = st.session_state.get("period") or PERIODS[0]
+    # Clicking the active segment clears it, hence the fallback.
+    return st.segmented_control("Period", PERIODS, key="period", format_func=lambda d: f"{d} days") or PERIODS[0]
 
 
 def stars(rating: int) -> str:

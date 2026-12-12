@@ -6,11 +6,11 @@ import logging
 from contextlib import asynccontextmanager
 
 import anthropic
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from reviewpulse.db import init_db
-from reviewpulse.llm import user_api_key
+from reviewpulse.llm import check_key, user_api_key
 from reviewpulse.services.agent.routes import router as agent_router
 from reviewpulse.services.ingestion.routes import router as ingestion_router
 
@@ -51,6 +51,16 @@ async def invalid_key(_: Request, __: anthropic.AuthenticationError) -> JSONResp
 
 app.include_router(ingestion_router)
 app.include_router(agent_router)
+
+
+@app.get("/key/check")
+def key_check() -> dict:
+    """Is the caller's own key accepted by Anthropic? A rejected one gets the 401 above."""
+    key = user_api_key.get()
+    if not key:
+        raise HTTPException(401, "No API key sent.")
+    check_key(key)
+    return {"status": "ok"}
 
 
 @app.get("/health")

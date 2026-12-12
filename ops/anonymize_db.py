@@ -5,7 +5,7 @@
 
 The original is never modified. What happens to the copy:
 - reviews.author is emptied; owner replies (they often greet the reviewer by name) become a placeholder;
-- review ids are hashed (Google ids can lead back to a profile); sample-/syn- ids are kept;
+- review ids are hashed (Google ids can lead back to a profile); syn- ids are kept;
 - saved reports, reply drafts, dispute cases and social posts are deleted (they quote reviews);
 - VACUUM, so deleted values do not stay inside the file.
 Names mentioned inside review text, summaries and evidence quotes are intentionally NOT redacted: that text is
@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACEHOLDER_REPLY = "(reply text removed)"
-KEEP_ID_PREFIXES = ("sample-", "syn-")
+KEEP_ID_PREFIXES = ("syn-",)
 # tables whose review_id points at reviews.id
 REVIEW_ID_COLUMNS = [("review_tags", "review_id"), ("review_aspects", "review_id")]
 DELETE_TABLES = ["reports", "reply_drafts", "dispute_cases", "social_posts"]

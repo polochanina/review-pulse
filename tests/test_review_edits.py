@@ -55,6 +55,20 @@ def test_reply_goes_from_draft_to_approved_to_replied(client):
     assert "syn-L02" not in inbox_ids()
 
 
+def test_approved_reply_is_no_longer_waiting(client):
+    def waiting():
+        with session_scope() as s:
+            count = analytics.location_stats(s, LAJKONIK, days=30)["open_needs_reply"]
+            found = analytics.search_reviews(s, LAJKONIK, needs_reply=True, limit=25)
+        return count, "syn-L02" in {r["review_id"] for r in found}
+
+    before, _ = waiting()
+    client.patch("/reviews/syn-L02", json={"reply": "Thank you!"})
+    assert waiting() == (before, True)  # a draft alone does not count as answered
+    client.patch("/reviews/syn-L02", json={"reply_status": "approved draft"})
+    assert waiting() == (before - 1, False)
+
+
 def test_clearing_the_reply_removes_it(client):
     client.patch("/reviews/syn-L02", json={"reply": "Thank you!", "reply_status": "replied"})
     client.patch("/reviews/syn-L02", json={"reply": ""})

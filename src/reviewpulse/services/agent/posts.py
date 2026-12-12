@@ -26,10 +26,6 @@ from reviewpulse.services.agent.report import find_unsupported_numbers
 from reviewpulse.tracing import run_config
 
 MAX_ATTEMPTS = 2
-PLATFORMS = {
-    "google": "Google Business Profile update. Plain and informative, under 600 characters, no hashtags.",
-    "facebook": "Facebook post. Conversational, under 500 characters.",
-}
 
 
 def check_post(draft: PostDraft, reviews: list[dict]) -> list[str]:
@@ -50,14 +46,13 @@ def check_post(draft: PostDraft, reviews: list[dict]) -> list[str]:
 
 
 def write_post(
-    reviews: list[dict], location_key: str, platform: str, style: str, model: str | None = None, feedback=None
+    reviews: list[dict], location_key: str, style: str, model: str | None = None, feedback=None
 ) -> PostDraft:
     place = load_places().by_key(location_key)
     name = model_id("smart", model)
     system = prompts.load("post").format(
         brand=brand_name(place),
         city=load_places().brand.city,
-        platform_guidance=PLATFORMS[platform],
         style=style.strip(),
     )
     material = [{"review_id": r["review_id"], "rating": r["rating"], "text": r["text"]} for r in reviews]
@@ -74,13 +69,13 @@ def write_post(
 
 
 def generate_post(
-    reviews: list[dict], location_key: str, platform: str, style: str | None = None, model: str | None = None
+    reviews: list[dict], location_key: str, style: str | None = None, model: str | None = None
 ) -> tuple[PostDraft, list[str]]:
     """Write, check, and rewrite once if needed. No DB, so evals can call it directly."""
     style = style or default_instructions(location_key, "post")
     draft, issues, feedback = None, [], None
     for _ in range(MAX_ATTEMPTS):
-        draft = write_post(reviews, location_key, platform, style, model, feedback)
+        draft = write_post(reviews, location_key, style, model, feedback)
         issues = check_post(draft, reviews)
         if not issues:
             break
@@ -91,7 +86,6 @@ def generate_post(
 def _view(post: SocialPost) -> dict:
     return {
         "id": post.id,
-        "platform": post.platform,
         "text": post.text,
         "claims": post.claims,
         "check_passed": post.check_passed,
@@ -102,19 +96,18 @@ def _view(post: SocialPost) -> dict:
     }
 
 
-def create_post(location_key: str, platform: str, model: str | None = None) -> dict:
+def create_post(location_key: str, model: str | None = None) -> dict:
     with session_scope() as s:
         reviews = analytics.praise_reviews(s, location_key)
         style, _ = get_instructions(s, location_key, "post")
         loc_id = s.scalar(select(Location.id).where(Location.key == location_key))
     if not reviews:
         raise analytics.ToolInputError("No recent positive reviews with text to write a post from.")
-    draft, issues = generate_post(reviews, location_key, platform, style, model)
+    draft, issues = generate_post(reviews, location_key, style, model)
     dates = {r["review_id"]: r["date"] for r in reviews}
     with session_scope() as s:
         row = SocialPost(
             location_id=loc_id,
-            platform=platform,
             text=draft.text,
             claims=[{**c.model_dump(), "date": dates.get(c.review_id)} for c in draft.claims],
             check_passed=not issues,

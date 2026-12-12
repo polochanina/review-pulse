@@ -1,12 +1,19 @@
 from reviewpulse import prompt_settings
 from reviewpulse.db import session_scope
+from reviewpulse.places import load_places
 from reviewpulse.services.agent.replies import reply_system_prompt
 
 
 def test_each_cafe_signs_with_its_own_name():
-    assert "Zespół Lajkonik" in reply_system_prompt()
+    assert "Zespół Lajkonik" in reply_system_prompt("lajkonik-zablocie")
     other = reply_system_prompt("knitted-coffee")
     assert "Knitted Coffee" in other and "Lajkonik" not in other
+
+
+def test_all_cafes_share_the_default_voice():
+    for place in load_places().locations:
+        expected = prompt_settings.DEFAULT_REPLY_VOICE.format(name=prompt_settings.brand_name(place))
+        assert prompt_settings.default_instructions(place.key, "reply") == expected
 
 
 def test_custom_instructions_replace_the_voice_but_not_the_rules():

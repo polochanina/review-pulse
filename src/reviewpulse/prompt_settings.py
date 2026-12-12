@@ -18,35 +18,32 @@ from reviewpulse.places import PlaceConfig, load_places
 Kind = Literal["reply", "post"]
 RULES_HEADING = "Hard rules"
 
-_OTHER_CAFE_VOICE = (
-    "Warm, friendly and concise. Thank guests warmly (never by name), refer to the specific thing they mentioned, "
-    "never sound corporate. Reply in the language of the review (Polish or English). "
+# Shared default tone for every café; each café can save its own edit.
+DEFAULT_REPLY_VOICE = (
+    "Warm, friendly and concise, never corporate. "
     'Sign off as "Zespół {name}" in Polish or "The {name} team" in English.'
 )
 
 
 def brand_name(place: PlaceConfig) -> str:
-    """The name a café signs with: the brand for the owner's café, its own name for the others."""
-    return load_places().brand.name if place.is_target else place.name
+    """The name a café signs with: its chain's name if it belongs to one, else its own name."""
+    return place.chain.name if place.chain else place.name
 
 
 def default_instructions(location_key: str, kind: Kind) -> str:
-    places = load_places()
-    place = places.by_key(location_key)
+    place = load_places().by_key(location_key)
     if kind == "post":
         return prompts.load("post_style").strip()
-    if place.is_target:
-        return places.brand.voice.strip()
-    return _OTHER_CAFE_VOICE.format(name=place.name)
+    return DEFAULT_REPLY_VOICE.format(name=brand_name(place))
 
 
 def locked_rules(location_key: str, kind: Kind) -> str:
     """The hard-rules section of the prompt template, as shown (read-only) to the owner."""
     places = load_places()
+    places.by_key(location_key)  # raises KeyError with the list of known keys
     template = prompts.load(kind)
     rules = template[template.index(RULES_HEADING) :]
-    place = places.by_key(location_key)
-    offers = ", ".join(places.brand.allowed_offers) if place.is_target else ""
+    offers = ", ".join(places.brand.allowed_offers)
     return rules.replace("{contact_email}", places.brand.contact_email).replace("{allowed_offers}", offers or "none")
 
 

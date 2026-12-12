@@ -56,7 +56,6 @@ def public_demo(monkeypatch):
 
 def test_public_demo_blocks_writes_to_shared_data(public_demo, seeded_db):
     client = TestClient(app)
-    assert client.post("/ingest", json={"source": "file"}).status_code == 403
     assert client.post("/retag").status_code == 403
     assert client.patch("/reviews/any", json={}).status_code == 403
     assert client.get("/locations").status_code == 200

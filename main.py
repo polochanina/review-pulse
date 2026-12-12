@@ -2,7 +2,7 @@
 
 Opens local/reviews.db (real reviews) if it exists, else synthetic sample data (see reviewpulse/bootstrap.py),
 starts the API in a background thread, then renders the UI.
-Chat, reports and reply drafts need ANTHROPIC_API_KEY in .env; the dashboard works without it.
+Chat, reports and reply drafts need an Anthropic API key typed into the sidebar; the dashboard works without it.
 """
 
 from __future__ import annotations

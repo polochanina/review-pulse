@@ -3,7 +3,7 @@
     python ops/fetch_reviews.py --limit 300            # all configured places
     python ops/fetch_reviews.py --only lajkonik-zablocie
 
-Afterwards, ingest with source=file: the file source prefers data/raw/ over the synthetic fixtures.
+Afterwards, load them with ops/seed.py (see README): it prefers data/raw/ over the synthetic fixtures.
 Calling the API once and replaying from disk keeps Outscraper credits low while iterating.
 """
 

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from reviewpulse import analytics, prompt_settings, review_edits
+from reviewpulse import analytics, generated, prompt_settings, review_edits
 from reviewpulse.db import Location, ReplyDraft, Report, session_scope
 from reviewpulse.models import (
     ApprovePostRequest,
@@ -136,6 +136,18 @@ def dispute_status(review_id: str, req: DisputeStatusRequest) -> dict:
     return {"status": "ok"}
 
 
+@router.get("/locations/{key}/generated-reviews")
+def generated_reviews(key: str) -> list[dict]:
+    with session_scope() as s:
+        return _bad_input(analytics.generated_reviews, s, key)
+
+
+@router.post("/generated-reviews/{review_id}/status")
+def generated_status(review_id: str, req: DisputeStatusRequest) -> dict:
+    _bad_input(generated.set_generated_status, review_id, req.status)
+    return {"status": "ok"}
+
+
 # ------------------------------------------------------------ editable prompts
 
 
@@ -165,7 +177,7 @@ def reset_prompt(key: str, kind: prompt_settings.Kind) -> dict:
 
 @router.post("/posts")
 def create_post(req: PostRequest) -> dict:
-    return _bad_input(posts.create_post, req.location_key, req.platform)
+    return _bad_input(posts.create_post, req.location_key)
 
 
 @router.get("/posts")
@@ -211,23 +223,11 @@ def list_reports(location_key: str | None = None) -> list[ReportOut]:
         return [_report_out(r) for r in s.scalars(q.limit(20))]
 
 
-@router.get("/reports/history")
-def report_history() -> list[dict]:
-    with session_scope() as s:
-        return analytics.report_history(s)
-
-
 def _report_or_404(s, report_id: int) -> Report:
     r = s.get(Report, report_id, options=[selectinload(Report.location)])
     if r is None:
         raise HTTPException(404, f"report {report_id} not found")
     return r
-
-
-@router.get("/reports/{report_id}/data")
-def report_data(report_id: int) -> dict:
-    with session_scope() as s:
-        return _report_or_404(s, report_id).stats
 
 
 @router.get("/reports/{report_id}/pdf")

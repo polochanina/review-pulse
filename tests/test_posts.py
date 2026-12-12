@@ -23,10 +23,10 @@ def test_failed_check_triggers_one_rewrite(monkeypatch):
     drafts = iter([draft(quote="made up"), draft()])
     seen = []
 
-    def fake_write(reviews, location_key, platform, style, model=None, feedback=None):
+    def fake_write(reviews, location_key, style, model=None, feedback=None):
         seen.append(feedback)
         return next(drafts)
 
     monkeypatch.setattr(posts, "write_post", fake_write)
-    _, issues = posts.generate_post(REVIEWS, "lajkonik-zablocie", "google")
+    _, issues = posts.generate_post(REVIEWS, "lajkonik-zablocie")
     assert issues == [] and seen[0] is None and seen[1] is not None

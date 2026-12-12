@@ -4,11 +4,7 @@
 brand:
   name: Lajkonik
   city: Kraków
-  voice: >
-    Warm, neighbourly and concise. A local Kraków bakery-café that bakes its own bread and pastries.
-    Thank guests warmly (never by name), refer to the specific thing they mentioned, never sound corporate.
-    Reply in the language of the review (Polish or English). Sign off as "Zespół Lajkonik" in Polish
-    or "The Lajkonik team" in English.
+  # Shared by all cafés' reply drafts (the reply tone default lives in prompt_settings.py):
   contact_email: kontakt@example.com   # placeholder: replies point unhappy guests here
   allowed_offers: []                   # the model must not promise discounts/refunds unless listed here
 

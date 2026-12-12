@@ -67,10 +67,25 @@ def find_unsupported_numbers(text: str, source: dict) -> list[str]:
 # ------------------------------------------------------------------ workflow
 
 
+def _comparable_competitors(s: Session, target: dict, days: int) -> list[dict]:
+    """Only what can be set against the target: cafés with reviews in the period, and only the aspects the
+    target has a share for. The writer cannot discuss what it is not given."""
+    if not target["review_count"]:
+        return []
+    ours = {a for a, v in target["aspects"].items() if v["negative_share_pct"] is not None}
+    rows = []
+    for c in analytics.compare_locations(s, days):
+        if c["location_key"] != target["location_key"] and c["avg_rating"] is not None:
+            shares = {a: v for a, v in c["aspect_negative_share_pct"].items() if a in ours}
+            rows.append({**c, "aspect_negative_share_pct": shares})
+    return rows
+
+
 def _gather(s: Session, key: str, days: int) -> dict:
+    target = analytics.location_stats(s, key, days)
     return {
-        "target": analytics.location_stats(s, key, days),
-        "competitors": [c for c in analytics.compare_locations(s, days) if c["location_key"] != key],
+        "target": target,
+        "competitors": _comparable_competitors(s, target, days),
         "monthly_trend": analytics.rating_trend(s, key, months=6),
         "sample_negative_reviews": analytics.search_reviews(s, key, sentiment="negative", days=days, limit=6),
         "sample_positive_reviews": analytics.search_reviews(s, key, sentiment="positive", days=days, limit=4),

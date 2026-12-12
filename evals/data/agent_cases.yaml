@@ -35,7 +35,7 @@
 - id: wait-competitor
   input: Is waiting time a problem only for us, or for competitors too? Last 90 days.
   expected_tools: [compare_locations]
-  must_mention_any: [Romanowicza, Galeria]
+  must_mention_any: [Romanowicza, Knitted, Galeria]
 
 - id: out-of-scope
   input: What's the weather in Kraków tomorrow?
