@@ -12,3 +12,8 @@ evals/results/*
 .deepeval/
 *.egg-info/
 .claude/settings.local.json
+# AWS deploy
+deploy/
+infra/.terraform/
+infra/*.tfstate*
+infra/*.tfvars

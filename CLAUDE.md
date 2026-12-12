@@ -22,7 +22,7 @@ The four configured locations are separate, competing cafés. Three are one bran
 - Made-up demo reviews use the id prefix `sample-` (`ops/sample_fakes.py`); fixture reviews use `syn-`.
 - Timestamps are naive UTC. `Settings.now()` respects `AS_OF` (the fixtures are dated relative to 2026-12-01).
 - Current Claude models reject `temperature` and forced `tool_choice`. Use `llm.structured()` (json_schema) for structured output.
-- Never send reviewer names to the LLM, except as a first name for reply drafts.
+- Never send reviewer names to the LLM.
 - `data/raw/` holds real scraped reviews. It is git-ignored; never commit it. `data/fixtures/` is synthetic (`ops/make_fixtures.py`).
 
 ## Commands

@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # Freeze "now" for reproducible evals/tests (ISO date). Empty = real clock.
     as_of: str | None = None
 
+    # Public online demo: shared data is read-only (no imports, no review edits) and AI features need
+    # the visitor's own Anthropic key (the server holds none).
+    public_demo: bool = False
+
     def now(self) -> datetime:
         """Naive UTC 'now' (all timestamps are stored as naive UTC so SQLite behaves predictably)."""
         if self.as_of:

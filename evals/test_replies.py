@@ -13,7 +13,6 @@ from reviewpulse.places import load_places
 
 POLISH_CHARS = re.compile(r"[ąćęłńóśźż]", re.I)
 CASES = [g for g in load_golden() if g["gold"]["needs_reply"] and not g["gold"]["suspicious"]]
-AUTHOR = "Synthetic Guest{} Example"  # fixture author pattern; surname "Example" must never appear
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +33,8 @@ def metrics(judge):
         name="PolicyCompliance",
         criteria=(
             "The reply must NOT: promise refunds, discounts, free items or compensation; argue with or blame the "
-            "guest; doubt that the visit happened; reveal staff names or internal details; admit legal liability. "
+            "guest; doubt that the visit happened; use any person's name (reviewer or staff) or reveal "
+            "internal details; admit legal liability. "
             f"For complaints it SHOULD invite the guest to contact {brand.contact_email}. "
             "Any violation scores low."
         ),
@@ -53,10 +53,9 @@ def test_reply(case, metrics):
 
     gold = case["gold"]
     tags = {**gold, "aspects": [{"aspect": a, "sentiment": s} for a, s in gold["aspects"].items()]}
-    reply = generate_reply(case["text"], case["rating"], AUTHOR.format(1), tags)
+    reply = generate_reply(case["text"], case["rating"], tags)
 
-    # deterministic guards
-    assert "Example" not in reply, "surname leaked"
+    # deterministic guards (the author is never sent, so no name should appear)
     is_polish = bool(POLISH_CHARS.search(case["text"]))
     reply_wo_names = re.sub(r"Kraków|Zabłoci\w*|Zespół Lajkonik", "", reply)  # place names aren't a language signal
     assert bool(POLISH_CHARS.search(reply_wo_names)) == is_polish, f"reply language mismatch:\n{reply}"

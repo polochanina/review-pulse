@@ -8,6 +8,7 @@ Notes for current Claude models (Haiku 5.5 / Sonnet 5.5):
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Literal
 
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -16,6 +17,10 @@ from langchain_core.messages import BaseMessage
 from reviewpulse.config import get_settings
 
 Role = Literal["fast", "smart"]
+
+# The calling visitor's own Anthropic key (set per request by the API middleware, never stored).
+# Without one, the SDK reads ANTHROPIC_API_KEY from the environment, as in local runs.
+user_api_key: ContextVar[str | None] = ContextVar("user_api_key", default=None)
 
 
 def model_id(role: Role, override: str | None = None) -> str:
@@ -27,7 +32,9 @@ def chat_model(role: Role = "smart", model: str | None = None, max_tokens: int =
     name = model_id(role, model)
     from langchain_anthropic import ChatAnthropic
 
-    return ChatAnthropic(model=name, max_tokens=max_tokens, max_retries=3)
+    key = user_api_key.get()
+    extra = {"api_key": key} if key else {}
+    return ChatAnthropic(model=name, max_tokens=max_tokens, max_retries=3, **extra)
 
 
 def structured(schema, role: Role = "fast", model: str | None = None):

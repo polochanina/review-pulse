@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import re
+
 import httpx
 import streamlit as st
 
@@ -14,11 +17,33 @@ BLUE, ORANGE, GREEN = "#257de0", "#f47230", "#00b894"
 PAGES: dict = {}
 
 
+KEY_STATE = "anthropic_key"  # the visitor's own key; lives only in their Streamlit session
+# API calls that run an LLM: POST /chat, /reports, /posts, /reviews/<id>/draft, /reviews/<id>/dispute, ...
+_AI_CALL = re.compile(r"^/(chat|reports|posts|ingest|retag)$|^/reviews/[^/]+/(draft|dispute)$")
+
+
+def server_has_key() -> bool:
+    """ANTHROPIC_API_KEY is set on the server (local runs read it from .env)."""
+    get_settings()  # loads .env into the environment
+    return bool(os.environ.get("ANTHROPIC_API_KEY"))
+
+
+def has_ai_key() -> bool:
+    """A key is available: the server's, or the one the visitor typed."""
+    return bool(st.session_state.get(KEY_STATE)) or server_has_key()
+
+
 def _request(method: str, path: str, **kw) -> httpx.Response:
+    key = st.session_state.get(KEY_STATE)
+    if key:
+        kw["headers"] = {**kw.get("headers", {}), "X-Anthropic-Key": key}
     return httpx.request(method, f"{get_settings().api_url}{path}", timeout=300, **kw)
 
 
 def api(method: str, path: str, **kw):
+    if method == "POST" and _AI_CALL.match(path) and not has_ai_key():
+        st.info("This feature uses Claude. Enter your Anthropic API key in the sidebar to use it.")
+        st.stop()
     try:
         r = _request(method, path, **kw)
     except httpx.HTTPError as e:

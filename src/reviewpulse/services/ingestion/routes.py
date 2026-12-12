@@ -5,13 +5,14 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from reviewpulse.services.deps import not_in_public_demo
 from reviewpulse.services.ingestion.pipeline import ingest
 from reviewpulse.services.tagging import tag_pending
 
-router = APIRouter(tags=["ingestion"])
+router = APIRouter(tags=["ingestion"], dependencies=[Depends(not_in_public_demo)])
 
 
 class IngestRequest(BaseModel):

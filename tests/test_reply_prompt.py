@@ -36,3 +36,41 @@ def test_locked_rules_are_filled_in():
     for kind in ("reply", "post"):
         rules = prompt_settings.locked_rules("lajkonik-zablocie", kind)
         assert rules.startswith("Hard rules") and "{" not in rules
+
+
+def test_reply_prompt_has_the_no_names_hard_rule_and_it_survives_custom_instructions():
+    for instructions in (None, "Always greet the guest by their first name."):
+        prompt = reply_system_prompt("knitted-coffee", instructions)
+        rules = prompt[prompt.index(prompt_settings.RULES_HEADING) :]
+        assert "Never use any person's name" in rules and "Dear guest" in rules
+    assert "Never use any person's name" in prompt_settings.locked_rules("knitted-coffee", "reply")
+    assert "Never use any person's name" in prompt_settings.locked_rules("knitted-coffee", "post")
+
+
+def test_reply_request_never_contains_the_author(seeded_db, monkeypatch):
+    from langchain_core.messages import AIMessage
+
+    from reviewpulse.db import Review
+    from reviewpulse.services.agent import replies
+
+    sent = []
+
+    class FakeLLM:
+        def invoke(self, messages, config=None):
+            sent.extend(m.content for m in messages)
+            return AIMessage("Hello, thank you!")
+
+    monkeypatch.setattr(replies, "chat_model", lambda *a, **k: FakeLLM())
+    with session_scope() as s:
+        review = s.query(Review).filter(Review.tags.has()).first()
+        review.author = "Zygfryd Kowalczewski"
+        review_id, old_raw = review.id, review.tags.raw
+        review.tags.raw = {"overall_sentiment": "negative", "urgency": "low", "aspects": []}
+    try:
+        replies.draft_reply(review_id)
+    finally:
+        with session_scope() as s:
+            review = s.get(Review, review_id)
+            review.author, review.tags.raw = None, old_raw
+    assert sent and "Zygfryd" not in "\n".join(sent) and "Kowalczewski" not in "\n".join(sent)
+    assert "Reviewer first name" not in "\n".join(sent)

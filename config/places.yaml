@@ -6,7 +6,7 @@ brand:
   city: Kraków
   voice: >
     Warm, neighbourly and concise. A local Kraków bakery-café that bakes its own bread and pastries.
-    Thank guests by name if given, refer to the specific thing they mentioned, never sound corporate.
+    Thank guests warmly (never by name), refer to the specific thing they mentioned, never sound corporate.
     Reply in the language of the review (Polish or English). Sign off as "Zespół Lajkonik" in Polish
     or "The Lajkonik team" in English.
   contact_email: kontakt@example.com   # placeholder: replies point unhappy guests here

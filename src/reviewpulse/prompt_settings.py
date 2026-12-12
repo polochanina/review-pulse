@@ -19,7 +19,7 @@ Kind = Literal["reply", "post"]
 RULES_HEADING = "Hard rules"
 
 _OTHER_CAFE_VOICE = (
-    "Warm, friendly and concise. Thank guests by name if given, refer to the specific thing they mentioned, "
+    "Warm, friendly and concise. Thank guests warmly (never by name), refer to the specific thing they mentioned, "
     "never sound corporate. Reply in the language of the review (Polish or English). "
     'Sign off as "Zespół {name}" in Polish or "The {name} team" in English.'
 )

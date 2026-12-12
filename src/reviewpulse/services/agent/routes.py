@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -23,6 +23,7 @@ from reviewpulse.models import (
 )
 from reviewpulse.pdf import report_to_pdf
 from reviewpulse.services.agent import disputes, graph, posts, replies, report
+from reviewpulse.services.deps import not_in_public_demo
 
 router = APIRouter(tags=["agent"])
 
@@ -96,7 +97,7 @@ def review_table() -> list[dict]:
         return analytics.review_table(s)
 
 
-@router.patch("/reviews/{review_id}")
+@router.patch("/reviews/{review_id}", dependencies=[Depends(not_in_public_demo)])
 def update_review(review_id: str, req: ReviewUpdate) -> dict:
     try:
         with session_scope() as s:

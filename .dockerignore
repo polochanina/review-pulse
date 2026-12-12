@@ -1,0 +1,12 @@
+# Allowlist: nothing goes into the image unless it is listed here.
+# This keeps .env, local databases and data/raw (real reviewer names) out.
+*
+!main.py
+!pyproject.toml
+!src/**
+!config/**
+!data/fixtures/**
+!data/raw/chain_ratings.json
+!deploy/reviews.db
+**/__pycache__
+**/*.pyc

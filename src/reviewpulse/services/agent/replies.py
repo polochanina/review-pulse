@@ -28,21 +28,16 @@ def reply_system_prompt(location_key: str | None = None, instructions: str | Non
     )
 
 
-def first_name(author: str | None) -> str | None:
-    return author.split()[0] if author and author.strip() else None
-
-
 def generate_reply(
     text: str | None,
     rating: int,
-    author: str | None = None,
     tags: dict | None = None,
     model: str | None = None,
     location_key: str | None = None,
     instructions: str | None = None,
 ) -> str:
     """Pure generation (no DB) so evals can call it directly."""
-    parts = [f"Star rating: {rating}/5", f"Reviewer first name: {first_name(author) or 'unknown'}"]
+    parts = [f"Star rating: {rating}/5"]
     if tags:
         parts.append(
             f"Analysis: sentiment={tags.get('overall_sentiment')}, urgency={tags.get('urgency')}, "
@@ -62,11 +57,11 @@ def draft_reply(review_id: str, model: str | None = None) -> ReplyDraft:
         review = s.get(Review, review_id, options=[selectinload(Review.tags), selectinload(Review.location)])
         if review is None:
             raise KeyError(f"review {review_id} not found")
-        text, rating, author = review.text, review.rating, review.author
+        text, rating = review.text, review.rating
         tags = review.tags.raw if review.tags else None
         location_key = review.location.key
         instructions, _ = get_instructions(s, location_key, "reply")
-    draft = generate_reply(text, rating, author, tags, model, location_key, instructions)
+    draft = generate_reply(text, rating, tags, model, location_key, instructions)
     with session_scope() as s:
         row = ReplyDraft(review_id=review_id, draft=draft, model=model_id("fast", model))
         s.add(row)

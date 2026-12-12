@@ -6,6 +6,7 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
+from reviewpulse.config import get_settings
 from reviewpulse.models import Aspect, Sentiment, Urgency
 from reviewpulse.services.ui.common import api, header, selected, topic_label
 
@@ -183,6 +184,10 @@ def _editor(table: pd.DataFrame, review_ids: list[str]):
         "(changing a filter discards unsaved edits). Nothing is posted to Google: "
         "use **replied** once you have published a reply there yourself."
     )
+    if get_settings().public_demo:
+        st.caption("Read-only in the public demo.")
+        st.dataframe(table, hide_index=True, use_container_width=True)
+        return
     if message := st.session_state.pop("review-saved", None):
         st.success(message)
     # Edits are tracked by row position, so a different set of rows needs a fresh editor.

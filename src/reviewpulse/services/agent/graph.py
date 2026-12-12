@@ -132,8 +132,14 @@ def build_agent(model: str | None = None, checkpointer=None, llm=None):
 
 
 @lru_cache
+def _memory() -> MemorySaver:
+    return MemorySaver()
+
+
 def default_agent():
-    return build_agent(checkpointer=MemorySaver())
+    # Built per call, not cached: the model carries the calling visitor's API key (llm.user_api_key).
+    # Only the conversation memory is shared.
+    return build_agent(checkpointer=_memory())
 
 
 def chat(message: str, thread_id: str = "default", agent=None, location_key: str | None = None) -> ChatResponse:

@@ -8,10 +8,12 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from reviewpulse.config import get_settings
 from reviewpulse.services.ui.common import (
     APP_TITLE,
     BLUE,
     GREEN,
+    KEY_STATE,
     ORANGE,
     PAGES,
     api,
@@ -19,6 +21,7 @@ from reviewpulse.services.ui.common import (
     header,
     locations,
     selected,
+    server_has_key,
     stars,
     topic_label,
 )
@@ -453,6 +456,17 @@ def sidebar():
             key="location_key",
             help="Every page shows data for this location.",
         )
+        if not server_has_key():
+            st.text_input(
+                "Anthropic API key",
+                type="password",
+                key=KEY_STATE,
+                placeholder="sk-ant-…",
+                help="Chat, reports and drafts use Claude. Your key stays in this browser session "
+                "(never saved) and is sent only to the Anthropic API.",
+            )
+        if get_settings().public_demo:
+            return  # shared review data is read-only online
         with st.expander("Update data"):
             source = st.radio(
                 "Source",
