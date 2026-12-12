@@ -5,5 +5,5 @@ output "repository_url" {
 
 output "app_url" {
   description = "The public address of the demo."
-  value       = "https://${aws_ecs_express_gateway_service.app.ingress_paths[0].endpoint}"
+  value       = aws_ecs_express_gateway_service.app.ingress_paths[0].endpoint # already starts with https://
 }
